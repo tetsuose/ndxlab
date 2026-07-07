@@ -163,25 +163,35 @@ def fetch_cboe_index(name: str, out: str) -> pd.DataFrame:
     return df
 
 
+def _safe(label: str, fn, *args) -> None:
+    """Fetch failures must never kill a scheduled refresh: the repo keeps the
+    previous CSVs, so stale-but-present beats crashed."""
+    try:
+        fn(*args)
+    except Exception as e:  # noqa: BLE001
+        print(f"  !! {label} refresh failed, keeping cached csv: {e}")
+
+
 def main() -> None:
     print("== CBOE VIX ==")
-    fetch_vix_cboe()
+    _safe("vix", fetch_vix_cboe)
 
     print("== CBOE VXN / BXN ==")
-    fetch_cboe_index("VXN", "vxn_cboe.csv")
-    fetch_cboe_index("BXN", "bxn_cboe.csv")
+    _safe("vxn", fetch_cboe_index, "VXN", "vxn_cboe.csv")
+    _safe("bxn", fetch_cboe_index, "BXN", "bxn_cboe.csv")
 
     print("== FRED 3M T-bill ==")
-    fetch_fred("DGS3MO", "fred_dgs3mo.csv")
+    _safe("fred", fetch_fred, "DGS3MO", "fred_dgs3mo.csv")
 
     print("== Shiller CAPE ==")
-    fetch_shiller_cape()
+    _safe("cape", fetch_shiller_cape)
 
     print("== Yahoo (dividend-adjusted) ==")
     fetch_yahoo("QQQ", "yahoo_qqq.csv", start="1999-01-01")
     fetch_yahoo("TQQQ", "yahoo_tqqq.csv", start="2010-01-01")
     fetch_yahoo("SQQQ", "yahoo_sqqq.csv", start="2010-01-01")
     fetch_yahoo("^NDX", "yahoo_ndx.csv", start="1985-01-01")
+    fetch_yahoo("^VXN", "yahoo_vxn.csv", start="1995-01-01")
 
     print("done.")
 

@@ -100,10 +100,11 @@ def calibrate_synthetic_lev(ndx: pd.Series, fund: pd.Series, tbill: pd.Series,
     return spliced, diag
 
 
-def build_master(end: str = "2026-06-30", cape_window_months: int | None = None,
+def build_master(end: str | None = "2026-06-30", cape_window_months: int | None = None,
                  smooth: int = 5) -> tuple[pd.DataFrame, dict]:
     """cape_window_months=None -> expanding percentile since 1871;
-    e.g. 360 -> rolling 30-year percentile. smooth=1 -> raw daily signals."""
+    e.g. 360 -> rolling 30-year percentile. smooth=1 -> raw daily signals.
+    end=None -> all available data (live-tracking mode)."""
     raw = load_raw()
     qqq, ndx, vix, tbill, cape = raw["qqq"], raw["ndx"], raw["vix"], raw["tbill"], raw["cape"]
 
@@ -111,7 +112,7 @@ def build_master(end: str = "2026-06-30", cape_window_months: int | None = None,
     sqqq_full, diag_s = calibrate_synthetic_lev(ndx, raw["sqqq"], tbill, beta=-3.0)
     diag = {"tqqq": diag, "sqqq": diag_s}
 
-    idx = qqq.index[qqq.index <= pd.Timestamp(end)]
+    idx = qqq.index if end is None else qqq.index[qqq.index <= pd.Timestamp(end)]
     df = pd.DataFrame(index=idx)
     df["qqq"] = qqq
     df["tqqq"] = tqqq_full.reindex(idx)

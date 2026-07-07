@@ -60,8 +60,13 @@ def add_rolling_signals(df: pd.DataFrame, smooth: int = 5) -> pd.DataFrame:
 
 
 def dynamic_convexity(df: pd.DataFrame, mkt: OptionsMarket, start: str, end: str,
-                      sleeve: str = "calls") -> Result:
-    """sleeve: 'calls' (12M ATM, rolled 6M) or 'tqqq'."""
+                      sleeve: str = "calls", monthly: float | None = None,
+                      initial: float = 0.0) -> Result:
+    """sleeve: 'calls' (12M ATM, rolled 6M) or 'tqqq'.
+
+    monthly: per-month contribution (default P['monthly']); initial: extra
+    lump contributed in the first month (used by the site's $1M simulator).
+    """
     days = decision_days(df, start, end)
     dayset = set(days)
     day_index = {d: i for i, d in enumerate(days)}
@@ -126,7 +131,7 @@ def dynamic_convexity(df: pd.DataFrame, mkt: OptionsMarket, start: str, end: str
             streak = streak + 1 if (n_low == 0 and overheated) else 0
             expensive = (row["cape_pct"] > P["cape_rich"]) and row["near_hi2y"] > 0
             crash = row["crash25"] < P["crash"]
-            m = P["monthly"]
+            m = (P["monthly"] if monthly is None else monthly) + (initial if i == 0 else 0.0)
             flows.append((d, -m))
 
             if n_low >= 2:

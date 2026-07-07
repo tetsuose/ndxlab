@@ -87,6 +87,8 @@ def main() -> None:
                         .round(2).to_dict(orient="records"),
         }
 
+    add_sim_and_tracker(out)
+
     comb_csv = ROOT / "results" / "combined_summary.csv"
     if comb_csv.exists():
         cdf = pd.read_csv(comb_csv)
@@ -100,6 +102,64 @@ def main() -> None:
 
     (SITE / "data.json").write_text(json.dumps(out, ensure_ascii=False))
     print(f"wrote {SITE / 'data.json'} ({(SITE / 'data.json').stat().st_size / 1024:.0f} KB)")
+
+
+def add_sim_and_tracker(out: dict) -> None:
+    """Per-decision-day inputs for the in-browser $1M simulator, plus the
+    latest signal panel. Uses ALL available data (live mode), rolling-30y CAPE
+    and 2y-high drawdown — the repaired signal set of the chosen strategy."""
+    from combined import P, add_rolling_signals
+    from data import decision_days
+
+    df, _ = build_master(end=None, cape_window_months=360)
+    df = add_rolling_signals(df)
+    last = df.index[-1]
+    days = decision_days(df, "2000-01-01", str(last.date()))
+
+    f_daily = (1.0 + df["tbill"]) ** (1 / 252)
+    res_factor = []
+    for i, d in enumerate(days):
+        nxt = days[i + 1] if i + 1 < len(days) else last
+        seg = f_daily.loc[(f_daily.index > d) & (f_daily.index <= nxt)]
+        res_factor.append(float(seg.prod()))
+
+    rows = df.loc[days]
+    n_low = ((rows["cape_pct"] < P["cape_cheap"]).astype(int)
+             + (rows["dd2y"] < P["dd_deep"]).astype(int)
+             + (rows["vix5"] > P["vix_panic"]).astype(int))
+    out["sim"] = {
+        "months": [d.strftime("%Y-%m-%d") for d in days],
+        "qqq": [round(float(v), 4) for v in rows["qqq"]],
+        "tqqq": [round(float(v), 6) for v in rows["tqqq"]],
+        "res_factor": [round(v, 8) for v in res_factor],
+        "n_low": n_low.astype(int).tolist(),
+        "crash": (rows["crash25"] < P["crash"]).astype(int).tolist(),
+        "expensive": ((rows["cape_pct"] > P["cape_rich"]) & (rows["near_hi2y"] > 0)).astype(int).tolist(),
+        "overheated": ((rows["cape_pct"] > P["cape_bubble"]) | (rows["vix5"] < P["vix_calm"])).astype(int).tolist(),
+        "params": {k: P[k] for k in ("cape_cheap", "cape_rich", "cape_bubble", "dd_deep",
+                                     "crash", "vix_panic", "vix_calm", "reserve_cap",
+                                     "sleeve_cap", "drip", "mild_deploy", "trim",
+                                     "streak_min", "roll_m")},
+    }
+
+    lastrow = df.loc[days[-1]]
+    out["tracker"] = {
+        "as_of": str(last.date()),
+        "decision_day": days[-1].strftime("%Y-%m-%d"),
+        "cape_pct": round(float(lastrow["cape_pct"]), 4),
+        "dd2y": round(float(lastrow["dd2y"]), 4),
+        "vix5": round(float(lastrow["vix5"]), 2),
+        "crash25": round(float(lastrow["crash25"]), 4),
+        "n_low": int(n_low.iloc[-1]),
+        "flags": {
+            "cape_cheap": bool(lastrow["cape_pct"] < P["cape_cheap"]),
+            "dd_deep": bool(lastrow["dd2y"] < P["dd_deep"]),
+            "vix_panic": bool(lastrow["vix5"] > P["vix_panic"]),
+            "crash": bool(lastrow["crash25"] < P["crash"]),
+            "expensive": bool((lastrow["cape_pct"] > P["cape_rich"]) and lastrow["near_hi2y"] > 0),
+            "overheated": bool((lastrow["cape_pct"] > P["cape_bubble"]) or (lastrow["vix5"] < P["vix_calm"])),
+        },
+    }
 
 
 if __name__ == "__main__":
