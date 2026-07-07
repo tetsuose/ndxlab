@@ -147,6 +147,28 @@ footer{margin-top:48px;color:var(--ink-mut);font-size:12.5px;border-top:1px soli
     </ol>
   </div>
 
+  <h2>最终答案：组合策略「动态凸性」</h2>
+  <div class="card">
+    <b>设计：</b>修复版三信号（CAPE 滚动 30 年分位 + 滚动 2 年高点回撤 + VIX）驱动的动态仓位——
+    大底把内部储备仓全部打进 TQQQ 杠杆袖（上限 40%），高估期存钱（储备上限 30%），过热缓慢减仓。
+    每月固定投 $10k，无额外注资，参数事先定死、零搜索。详见仓库 docs/combined.md。
+  </div>
+  <div class="card" style="overflow-x:auto">
+    <table id="combTable">
+      <thead><tr><th>策略</th><th>平均 IRR</th><th>平均 MDD</th><th>平均倍数</th><th>Calmar</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+  <div class="card">
+    <b>为什么选它：</b>唯一在不增加回撤的前提下同时提升 IRR、终值倍数（近 2 倍）和 Calmar 的策略；
+    五个起点对 QQQ 定投四胜一平；不含期权，零定价模型风险。
+    <br><b>三句实话：</b>①超额主要由 2008 一次危机兑现（样本 n=1）；②Calmar 优势对回撤阈值敏感
+    （放宽到 -18% 会多抓 2020 年 4 月的底、却拿着 TQQQ 进 2022 年熊市，Calmar 掉到 0.58）；
+    ③嫌规则复杂就选 QQQ 定投（0.61），差距是「更好」不是「碾压」。
+    <br><b>机制发现：</b>危机抄底要用 TQQQ 不要用期权——恐慌期 VXN 45~60，买 Call 等于按天价隐波买凸性
+    （Call 袖版本 MDD 反而到 -60%）；期权凸性只适合平静期低隐波时做静态杠杆。
+  </div>
+
   <h2>为什么复现不出来</h2>
   <div class="card">
     <ol style="padding-left:20px;display:grid;gap:8px;font-size:14px">
@@ -184,6 +206,19 @@ function init(){
   buildBars("irrChart","irr_pct","IRR（资金加权年化，%）",1);
   buildBars("mddChart","mdd_pct","最大回撤（组合总值路径，%）",1);
   if(DB.options) buildOptions();
+  if(DB.combined) buildCombined();
+}
+
+function buildCombined(){
+  const rows = DB.combined.avg.slice().sort((a,b)=>b.calmar-a.calmar);
+  const best = rows[0];
+  const tb=document.querySelector("#combTable tbody");
+  tb.innerHTML = rows.map(r=>{
+    const hl = r.strategy===best.strategy ? ' style="font-weight:650"' : '';
+    const tag = r.strategy===best.strategy ? ' <span class="ok">← 最终选择</span>' : '';
+    return `<tr${hl}><td>${r.strategy}${tag}</td><td>${r.irr_pct.toFixed(1)}%</td>
+      <td>${r.mdd_pct.toFixed(1)}%</td><td>${r.multiple.toFixed(1)}x</td><td>${r.calmar.toFixed(2)}</td></tr>`;
+  }).join("");
 }
 
 const FAM_COLOR = {"基线":"var(--s-qqq)","收益增强":"var(--s-tqqq)","保险":"var(--s-sig)","杠杆替代":"var(--s-lev)"};

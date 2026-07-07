@@ -87,6 +87,17 @@ def main() -> None:
                         .round(2).to_dict(orient="records"),
         }
 
+    comb_csv = ROOT / "results" / "combined_summary.csv"
+    if comb_csv.exists():
+        cdf = pd.read_csv(comb_csv)
+        cavg = (cdf.groupby("strategy")[["irr_pct", "mdd_pct", "multiple", "calmar"]]
+                .mean().round(2).reset_index())
+        out["combined"] = {
+            "avg": cavg.to_dict(orient="records"),
+            "by_start": cdf[["start", "strategy", "irr_pct", "mdd_pct", "multiple", "calmar"]]
+                        .round(2).to_dict(orient="records"),
+        }
+
     (SITE / "data.json").write_text(json.dumps(out, ensure_ascii=False))
     print(f"wrote {SITE / 'data.json'} ({(SITE / 'data.json').stat().st_size / 1024:.0f} KB)")
 
