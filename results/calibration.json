@@ -1,0 +1,8 @@
+{
+  "a_daily": 1.230510894294303e-05,
+  "b_tbill": -2.2586572433470313,
+  "implied_annual_drag_pct": -0.31008874536216435,
+  "corr_daily": 0.9985973409658748,
+  "overlap_terminal_ratio_syn_over_real": 0.8699020457002699,
+  "overlap_years": 16.357142857142858
+}

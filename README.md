@@ -1,0 +1,42 @@
+# ndxlab — NASDAQ 指数投资策略量化研究
+
+研究并量化验证投资纳指的各类策略：QQQ / TQQQ / SQQQ 定投、动态仓位框架、期权衍生策略。所有结论必须来自可复跑的回测代码。
+
+## 当前内容
+
+- **[docs/reproduction.md](docs/reproduction.md)** — 对「三信号动态仓位框架」（Asa @app_sail，2026-06）的完整独立复现与审计。结论：QQQ/TQQQ 定投基线数字准确；三信号策略的头条数字（34% IRR / 119 倍）无法复现，且存在本金口径问题。
+- `backtest/` — 回测引擎
+  - `fetch_data.py` — 下载全部数据（Yahoo、CBOE、FRED、multpl，无需 API key）
+  - `data.py` — 数据装配、2010 年前合成 TQQQ 校准、信号计算
+  - `strategies.py` — 定投基线 + 三信号策略状态机
+  - `metrics.py` — XIRR、最大回撤
+  - `run.py` — 五起点全量对比，输出 `results/`
+  - `sensitivity.py` — 规则解读的敏感性网格
+- `data/` — 缓存的原始数据（提交入库以保证可复现）
+- `results/` — 汇总表、逐月事件日志、图表
+
+## 快速开始
+
+```bash
+uv venv --python 3.12 .venv
+uv pip install --python .venv/bin/python pandas numpy matplotlib yfinance requests lxml
+.venv/bin/python backtest/fetch_data.py   # 刷新数据（可选，仓库已带缓存）
+.venv/bin/python backtest/run.py
+```
+
+## 核心复现结果（每月定投 $10k，至 2026-06-30）
+
+| 策略 | 平均 IRR | 平均 MDD | 平均倍数（终值/实际投入） |
+|---|---|---|---|
+| DCA QQQ | 19.6% | -35.7% | 7.0x |
+| DCA TQQQ | 38.4% | -83.9% | 62.7x |
+| 三信号（字面规则） | 18.7% | -31.7% | 10.1x |
+
+> 风险提示：本仓库为研究用途，不构成投资建议。杠杆 ETF 的回撤是真实代价。
+
+## Roadmap
+
+- [x] 三信号框架复现与审计
+- [ ] 改进版动态仓位策略（修复死信号、消除本金口径混淆）
+- [ ] 期权策略（备兑、领口、现金担保认沽）加入对比
+- [ ] Cloudflare Pages 结果展示站 + Workers 信号 API
