@@ -151,9 +151,25 @@ def fetch_shiller_cape() -> pd.DataFrame:
     return df
 
 
+def fetch_cboe_index(name: str, out: str) -> pd.DataFrame:
+    url = f"https://cdn.cboe.com/api/global/us_indices/daily_prices/{name}_History.csv"
+    r = requests.get(url, headers=UA, timeout=30)
+    r.raise_for_status()
+    df = pd.read_csv(io.StringIO(r.text))
+    df.columns = [c.strip().upper() for c in df.columns]
+    df["DATE"] = pd.to_datetime(df["DATE"])
+    df = df.set_index("DATE").sort_index()
+    save(df, out)
+    return df
+
+
 def main() -> None:
     print("== CBOE VIX ==")
     fetch_vix_cboe()
+
+    print("== CBOE VXN / BXN ==")
+    fetch_cboe_index("VXN", "vxn_cboe.csv")
+    fetch_cboe_index("BXN", "bxn_cboe.csv")
 
     print("== FRED 3M T-bill ==")
     fetch_fred("DGS3MO", "fred_dgs3mo.csv")

@@ -5,6 +5,7 @@
 ## 当前内容
 
 - **[docs/reproduction.md](docs/reproduction.md)** — 对「三信号动态仓位框架」（Asa @app_sail，2026-06）的完整独立复现与审计。结论：QQQ/TQQQ 定投基线数字准确；三信号策略的头条数字（34% IRR / 119 倍）无法复现，且存在本金口径问题。
+- **[docs/options.md](docs/options.md)** — 期权篇：16 种策略（备兑/卖Put/保护Put/领口/尾部对冲/SQQQ 对冲/LEAPS/现金+Call）五起点回测，定价引擎用真实 CBOE BXN 指数校准。核心结论：期权不加 alpha 只重塑分布；给 TQQQ 买尾部保险买不到；「现金+30% ATM Call」是比 TQQQ 形状更好的杠杆。
 - `backtest/` — 回测引擎
   - `fetch_data.py` — 下载全部数据（Yahoo、CBOE、FRED、multpl，无需 API key）
   - `data.py` — 数据装配、2010 年前合成 TQQQ 校准、信号计算
@@ -37,6 +38,7 @@ uv pip install --python .venv/bin/python pandas numpy matplotlib yfinance reques
 ## Roadmap
 
 - [x] 三信号框架复现与审计
+- [x] Cloudflare Pages 结果展示站（https://ndxlab.pages.dev）
+- [x] 期权策略矩阵（收益增强 / 保险 / 杠杆替代，BXN 校准）
 - [ ] 改进版动态仓位策略（修复死信号、消除本金口径混淆）
-- [ ] 期权策略（备兑、领口、现金担保认沽）加入对比
-- [ ] Cloudflare Pages 结果展示站 + Workers 信号 API
+- [ ] Workers 实盘信号 API

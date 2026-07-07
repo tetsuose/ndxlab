@@ -35,6 +35,7 @@ def _load_yahoo(name: str) -> pd.Series:
 def load_raw() -> dict[str, pd.Series | pd.DataFrame]:
     qqq = _load_yahoo("yahoo_qqq.csv")
     tqqq = _load_yahoo("yahoo_tqqq.csv")
+    sqqq = _load_yahoo("yahoo_sqqq.csv")
     ndx_df = pd.read_csv(DATA / "yahoo_ndx.csv", parse_dates=["Date"], index_col="Date")
     ndx = pd.to_numeric(ndx_df["Close"], errors="coerce").dropna()
 
@@ -45,10 +46,12 @@ def load_raw() -> dict[str, pd.Series | pd.DataFrame]:
     tbill = pd.to_numeric(tb_df["DGS3MO"], errors="coerce").dropna() / 100.0
 
     cape = pd.read_csv(DATA / "shiller_cape.csv", parse_dates=["Date"], index_col="Date")["CAPE"]
-    return {"qqq": qqq, "tqqq": tqqq, "ndx": ndx, "vix": vix, "tbill": tbill, "cape": cape}
+    return {"qqq": qqq, "tqqq": tqqq, "sqqq": sqqq, "ndx": ndx, "vix": vix,
+            "tbill": tbill, "cape": cape}
 
 
-def calibrate_synthetic_tqqq(ndx: pd.Series, tqqq: pd.Series, tbill: pd.Series) -> tuple[pd.Series, dict]:
+def calibrate_synthetic_lev(ndx: pd.Series, fund: pd.Series, tbill: pd.Series,
+                            beta: float = 3.0) -> tuple[pd.Series, dict]:
     """Back-extend TQQQ before its 2010-02-11 inception.
 
     Model: r_syn = 3 * r_ndx + a + b * (tbill / 252)
@@ -60,40 +63,40 @@ def calibrate_synthetic_tqqq(ndx: pd.Series, tqqq: pd.Series, tbill: pd.Series) 
     Returns the spliced full-history series and calibration diagnostics.
     """
     r_ndx = ndx.pct_change()
-    r_tqqq = tqqq.pct_change()
+    r_fund = fund.pct_change()
     tb_daily = tbill.reindex(ndx.index).ffill() / 252.0
 
-    overlap = r_tqqq.dropna().index.intersection(r_ndx.dropna().index)
-    y = (r_tqqq - 3.0 * r_ndx).loc[overlap]
+    overlap = r_fund.dropna().index.intersection(r_ndx.dropna().index)
+    y = (r_fund - beta * r_ndx).loc[overlap]
     x = tb_daily.loc[overlap]
     X = np.column_stack([np.ones(len(x)), x.values])
     coef, *_ = np.linalg.lstsq(X, y.values, rcond=None)
     a, b = float(coef[0]), float(coef[1])
 
-    r_syn = (3.0 * r_ndx + a + b * tb_daily).dropna()
+    r_syn = (beta * r_ndx + a + b * tb_daily).dropna()
 
     # Diagnostics on the overlap: does the synthetic track the real fund?
     syn_overlap = (1.0 + r_syn.loc[overlap]).cumprod()
-    real_overlap = (1.0 + r_tqqq.loc[overlap]).cumprod()
+    real_overlap = (1.0 + r_fund.loc[overlap]).cumprod()
     diag = {
         "a_daily": a,
         "b_tbill": b,
         "implied_annual_drag_pct": -(a * 252) * 100,
-        "corr_daily": float(r_syn.loc[overlap].corr(r_tqqq.loc[overlap])),
+        "corr_daily": float(r_syn.loc[overlap].corr(r_fund.loc[overlap])),
         "overlap_terminal_ratio_syn_over_real": float(syn_overlap.iloc[-1] / real_overlap.iloc[-1]),
         "overlap_years": len(overlap) / 252,
     }
 
     # Splice: walk the synthetic returns backwards from TQQQ's first real value.
-    first_real = tqqq.index[0]
+    first_real = fund.index[0]
     pre_dates = r_syn.index[r_syn.index < first_real]
-    v = tqqq.iloc[0]
+    v = fund.iloc[0]
     back = {}
     for d, r in zip(pre_dates[::-1], r_syn.loc[pre_dates][::-1]):
         v = v / (1.0 + r)
         back[d] = v
-    spliced = pd.concat([pd.Series(back).sort_index(), tqqq])
-    spliced.name = "tqqq"
+    spliced = pd.concat([pd.Series(back).sort_index(), fund])
+    spliced.name = fund.name
     return spliced, diag
 
 
@@ -104,12 +107,15 @@ def build_master(end: str = "2026-06-30", cape_window_months: int | None = None,
     raw = load_raw()
     qqq, ndx, vix, tbill, cape = raw["qqq"], raw["ndx"], raw["vix"], raw["tbill"], raw["cape"]
 
-    tqqq_full, diag = calibrate_synthetic_tqqq(ndx, raw["tqqq"], tbill)
+    tqqq_full, diag = calibrate_synthetic_lev(ndx, raw["tqqq"], tbill, beta=3.0)
+    sqqq_full, diag_s = calibrate_synthetic_lev(ndx, raw["sqqq"], tbill, beta=-3.0)
+    diag = {"tqqq": diag, "sqqq": diag_s}
 
     idx = qqq.index[qqq.index <= pd.Timestamp(end)]
     df = pd.DataFrame(index=idx)
     df["qqq"] = qqq
     df["tqqq"] = tqqq_full.reindex(idx)
+    df["sqqq"] = sqqq_full.reindex(idx)
     df["ndx"] = ndx.reindex(idx).ffill()
     df["vix"] = vix.reindex(idx).ffill()
     df["tbill"] = tbill.reindex(idx).ffill()

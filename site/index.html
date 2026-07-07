@@ -9,7 +9,7 @@
   --surface-1:#fcfcfb; --page:#f9f9f7;
   --ink-1:#0b0b0b; --ink-2:#52514e; --ink-mut:#898781;
   --grid:#e1e0d9; --axis:#c3c2b7; --border:rgba(11,11,11,.10);
-  --s-qqq:#2a78d6; --s-tqqq:#1baf7a; --s-sig:#eda100;
+  --s-qqq:#2a78d6; --s-tqqq:#1baf7a; --s-sig:#eda100; --s-lev:#008300;
   --bad:#d03b3b; --good:#006300;
 }
 @media (prefers-color-scheme: dark){
@@ -17,7 +17,7 @@
     --surface-1:#1a1a19; --page:#0d0d0d;
     --ink-1:#ffffff; --ink-2:#c3c2b7; --ink-mut:#898781;
     --grid:#2c2c2a; --axis:#383835; --border:rgba(255,255,255,.10);
-    --s-qqq:#3987e5; --s-tqqq:#199e70; --s-sig:#c98500;
+    --s-qqq:#3987e5; --s-tqqq:#199e70; --s-sig:#c98500; --s-lev:#008300;
     --bad:#e66767; --good:#0ca30c;
   }
 }
@@ -115,6 +115,38 @@ footer{margin-top:48px;color:var(--ink-mut);font-size:12.5px;border-top:1px soli
     </table>
   </div>
 
+  <h2>期权篇：增强收益或买保险，哪个真的有用？</h2>
+  <div class="card">
+    <b>方法：</b>无免费历史期权链，用 Black-Scholes + ^VXN 隐波 + 偏斜 + 均值回归期限结构合成价格，
+    并用 <b>CBOE 真实 BXN 备兑指数校准</b>（合成 8.82% vs 真实 8.84% CAGR，2009-2026）。买入付 103%、卖出收 97% 模拟价差。
+    详见仓库 docs/options.md。
+  </div>
+  <div class="legend" style="margin-top:14px">
+    <span><i style="background:var(--s-qqq);height:10px;width:10px;border-radius:5px"></i>基线（无期权）</span>
+    <span><i style="background:var(--s-tqqq);height:10px;width:10px;border-radius:5px"></i>收益增强</span>
+    <span><i style="background:var(--s-sig);height:10px;width:10px;border-radius:5px"></i>保险</span>
+    <span><i style="background:var(--s-lev);height:10px;width:10px;border-radius:5px"></i>期权杠杆</span>
+  </div>
+  <div class="card chartbox"><div id="scatterChart"></div>
+    <p class="note">五起点平均。左上 = 更优（高收益、浅回撤）。LEAPS 全仓（平均 IRR 为负、MDD -95%+）超出坐标范围未画出。</p>
+  </div>
+  <div class="card" style="overflow-x:auto">
+    <table id="optTable">
+      <thead><tr><th>策略</th><th>类别</th><th>平均 IRR</th><th>平均 MDD</th><th>平均倍数</th><th>Calmar</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+  <div class="card">
+    <ol style="padding-left:20px;display:grid;gap:8px;font-size:14px">
+      <li><b>没有任何期权叠加显著提升风险调整后收益</b>——Calmar 前四名全部与无期权的 DCA QQQ 打平（0.61-0.62）。期权经校准后是公平定价的，叠加只是移动风险位置再扣摩擦。</li>
+      <li><b>保护 Put = 公平保险</b>：10%OTM/3月每年花约 4pp 收益，回撤 -36%→-27%，Calmar 不变。按风险承受力买，别按收益预期买。</li>
+      <li><b>备兑在纳指上是负优化</b>：纳指收益集中在少数大涨月，卖 Call 正好卖掉它们（真实 BXN 16.7 年年化 8.8% vs QQQ 19.9%）。</li>
+      <li><b>给 TQQQ 买尾部保险买不到</b>：滚动 OTM Put 只把 -84% 改善 2~5pp。纳指的深回撤是多年阴跌，Put 到期作废、行权价随市场下移——保得住跳崖，保不住阴跌。SQQQ 对照组更差。<b>控制杠杆回撤的唯一办法是降杠杆。</b></li>
+      <li><b>「现金 70% + 30% 十二月期 ATM Call」是比 TQQQ 形状更好的杠杆</b>：IRR 23.1%、MDD -44.9%（2000 起点 -53% vs TQQQ -93%），凸性自动去杠杆、亏损有硬底。但对长端隐波假设敏感，其相对 QQQ 的超额在压力定价下消失——当结构选择用，别当 alpha 用。</li>
+      <li><b>全仓滚动 LEAPS 是灾难</b>（平均 IRR 为负）：单笔亏损有限 ≠ 组合有底，期权杠杆必须配大比例现金袖。</li>
+    </ol>
+  </div>
+
   <h2>为什么复现不出来</h2>
   <div class="card">
     <ol style="padding-left:20px;display:grid;gap:8px;font-size:14px">
@@ -151,6 +183,58 @@ function init(){
   setYear("2000");
   buildBars("irrChart","irr_pct","IRR（资金加权年化，%）",1);
   buildBars("mddChart","mdd_pct","最大回撤（组合总值路径，%）",1);
+  if(DB.options) buildOptions();
+}
+
+const FAM_COLOR = {"基线":"var(--s-qqq)","收益增强":"var(--s-tqqq)","保险":"var(--s-sig)","杠杆替代":"var(--s-lev)"};
+
+function buildOptions(){
+  const rows = DB.options.avg.slice().sort((a,b)=>b.calmar-a.calmar);
+  const tb=document.querySelector("#optTable tbody");
+  tb.innerHTML = rows.map(r=>`<tr>
+    <td><span style="background:${FAM_COLOR[r.family]};width:9px;height:9px;border-radius:50%;display:inline-block;margin-right:6px"></span>${r.strategy}</td>
+    <td>${r.family}</td><td>${r.irr_pct.toFixed(1)}%</td><td>${r.mdd_pct.toFixed(1)}%</td>
+    <td>${r.multiple.toFixed(1)}x</td><td>${r.calmar.toFixed(2)}</td></tr>`).join("");
+
+  const pts = rows.filter(r=>r.irr_pct>0);
+  const cont=document.getElementById("scatterChart"), tt=document.getElementById("tt");
+  const W=980,H=420,L=64,R=20,T=28,B=44;
+  const xs=pts.map(p=>p.mdd_pct), ys=pts.map(p=>p.irr_pct);
+  const xlo=Math.min(...xs)-4, xhi=Math.max(...xs)+4;
+  const ylo=Math.min(...ys)-3, yhi=Math.max(...ys)+3;
+  const x=v=>L+(W-L-R)*((v-xlo)/(xhi-xlo));
+  const y=v=>T+(H-T-B)*(1-(v-ylo)/(yhi-ylo));
+  let s=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="期权策略收益-回撤散点">`;
+  s+=`<text x="${L}" y="16" font-size="12.5" font-weight="600" fill="var(--ink-2)">平均 IRR（%，纵轴） vs 平均最大回撤（%，横轴）</text>`;
+  for(let v=Math.ceil(ylo/10)*10; v<=yhi; v+=10)
+    s+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)"/>
+        <text x="${L-8}" y="${y(v)+4}" text-anchor="end" font-size="11" fill="var(--ink-mut)">${v}</text>`;
+  for(let v=Math.ceil(xlo/20)*20; v<=xhi; v+=20)
+    s+=`<line y1="${T}" y2="${H-B}" x1="${x(v)}" x2="${x(v)}" stroke="var(--grid)"/>
+        <text y="${H-24}" x="${x(v)}" text-anchor="middle" font-size="11" fill="var(--ink-mut)">${v}</text>`;
+  const SHORT={"DCA QQQ":"QQQ","DCA TQQQ":"TQQQ"};
+  pts.forEach((p,i)=>{
+    const label = SHORT[p.strategy] || (p.strategy.startsWith("现金+") ? p.strategy.split(" ")[0] : "");
+    s+=`<circle cx="${x(p.mdd_pct)}" cy="${y(p.irr_pct)}" r="7" fill="${FAM_COLOR[p.family]}"
+         stroke="var(--surface-1)" stroke-width="2" data-i="${i}"/>`;
+    if(label) s+=`<text x="${x(p.mdd_pct)}" y="${y(p.irr_pct)-11}" text-anchor="middle" font-size="11.5" font-weight="600" fill="var(--ink-2)">${label}</text>`;
+  });
+  s+=`</svg>`;
+  cont.innerHTML=s;
+  cont.querySelectorAll("circle[data-i]").forEach(c=>{
+    c.addEventListener("mousemove",e=>{
+      const p=pts[+c.dataset.i];
+      tt.style.display="block";
+      tt.innerHTML=`<div style="color:${FAM_COLOR[p.family]};margin-bottom:3px">${p.strategy}</div>
+        <div class="row"><span>IRR</span><b>${p.irr_pct.toFixed(1)}%</b></div>
+        <div class="row"><span>MDD</span><b>${p.mdd_pct.toFixed(1)}%</b></div>
+        <div class="row"><span>倍数</span><b>${p.multiple.toFixed(1)}x</b></div>
+        <div class="row"><span>Calmar</span><b>${p.calmar.toFixed(2)}</b></div>`;
+      tt.style.left=Math.min(e.clientX+14,innerWidth-tt.offsetWidth-8)+"px";
+      tt.style.top=(e.clientY+14)+"px";
+    });
+    c.addEventListener("mouseleave",()=>tt.style.display="none");
+  });
 }
 
 function avg(key,field){

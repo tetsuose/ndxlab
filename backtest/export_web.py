@@ -62,6 +62,31 @@ def main() -> None:
         entry["action_counts"] = counts
         out["starts"][year] = entry
 
+    # options matrix (produced by run_options.py), grouped for the site
+    opt_csv = ROOT / "results" / "options_summary.csv"
+    if opt_csv.exists():
+        odf = pd.read_csv(opt_csv)
+        fam = {
+            "DCA QQQ": "基线", "DCA TQQQ": "基线",
+            "备兑": "收益增强", "卖Put入场": "收益增强",
+            "保护Put": "保险", "领口": "保险",
+            "TQQQ+尾部对冲": "保险", "TQQQ+15%SQQQ": "保险",
+            "LEAPS": "杠杆替代", "现金+": "杠杆替代",
+        }
+        def family(name):
+            for k, v in fam.items():
+                if name.startswith(k):
+                    return v
+            return "其他"
+        avg = (odf.groupby("strategy")[["irr_pct", "mdd_pct", "multiple", "calmar"]]
+               .mean().round(2).reset_index())
+        avg["family"] = avg["strategy"].map(family)
+        out["options"] = {
+            "avg": avg.to_dict(orient="records"),
+            "by_start": odf[["start", "strategy", "irr_pct", "mdd_pct", "multiple", "calmar"]]
+                        .round(2).to_dict(orient="records"),
+        }
+
     (SITE / "data.json").write_text(json.dumps(out, ensure_ascii=False))
     print(f"wrote {SITE / 'data.json'} ({(SITE / 'data.json').stat().st_size / 1024:.0f} KB)")
 
