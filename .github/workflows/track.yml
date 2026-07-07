@@ -23,7 +23,7 @@ jobs:
           python-version: "3.12"
           cache: pip
 
-      - run: pip install pandas numpy yfinance requests lxml
+      - run: pip install -r requirements.txt
 
       - name: Refresh market data (tolerates per-source failures)
         run: python backtest/fetch_data.py

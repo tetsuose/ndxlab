@@ -2,6 +2,9 @@
 
 研究并量化验证投资纳指的各类策略：QQQ / TQQQ / SQQQ 定投、动态仓位框架、期权衍生策略。所有结论必须来自可复跑的回测代码。
 
+**展示站（每交易日自动更新）**：https://ndxlab.pages.dev
+含本月信号面板与 $1M 模拟仓（起始月滑块 + 月供切换 + 操作日志），浏览器端状态机与 Python 引擎交叉验证（`backtest/test_sim_parity.py`）。数据管线：GitHub Actions（`.github/workflows/track.yml`）每交易日收盘后刷新数据 → 重算信号 → 回提仓库 → 部署 Cloudflare Pages。
+
 ## 当前内容
 
 - **[docs/reproduction.md](docs/reproduction.md)** — 对「三信号动态仓位框架」（Asa @app_sail，2026-06）的完整独立复现与审计。结论：QQQ/TQQQ 定投基线数字准确；三信号策略的头条数字（34% IRR / 119 倍）无法复现，且存在本金口径问题。
