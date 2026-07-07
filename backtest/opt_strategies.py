@@ -147,6 +147,41 @@ def protective_put(df, mkt, start, end, otm: float = 0.10, tenor_m: int = 3) -> 
                        f"保护Put QQQ ({otm:.0%}OTM/{tenor_m}月)")
 
 
+def conditional_put(df, mkt, start, end, otm: float = 0.10, tenor_m: int = 3,
+                    gate: str = "abs", thr: float = 0.17, pct_win: int = 756,
+                    pct_thr: float = 0.20) -> Result:
+    """Protective puts bought ONLY when implied vol is low (insurance is cheap).
+
+    gate='abs' : buy/renew cover while VXN 5-day mean < thr (e.g. 17)
+    gate='pct' : ... while VXN 5d is below its trailing 3y `pct_thr` percentile
+    Existing puts are held to expiry either way (a vol spike after entry is
+    exactly when they pay); cover simply is not renewed while vol is high.
+    """
+    vxn5 = mkt.atm_iv.rolling(5).mean().shift(1)
+    if gate == "pct":
+        rank = vxn5.rolling(pct_win, min_periods=252).rank(pct=True)
+
+    def is_cheap(d) -> bool:
+        if gate == "abs":
+            v = vxn5.loc[d]
+            return bool(v == v and v < thr)
+        r = rank.loc[d]
+        return bool(r == r and r < pct_thr)
+
+    def hook(st: OverlayState, d, i, days):
+        st.buy_shares(d, st.cash)
+        have_put = any(p.kind == "put" and p.n > 0 for p in st.positions)
+        if not have_put and is_cheap(d) and st.shares > 0:
+            exp = _expiry(days, i, tenor_m)
+            if exp is not None:
+                K = float(mkt.spot.loc[d]) * (1 - otm)
+                st.open_option(d, "put", K, exp, st.shares)
+
+    tag = f"VXN<{thr * 100:.0f}" if gate == "abs" else f"VXN<{pct_thr:.0%}分位"
+    return run_overlay(df, mkt, "qqq", start, end, hook,
+                       f"低波才买Put ({tag}, {otm:.0%}OTM/{tenor_m}月)")
+
+
 def collar(df, mkt, start, end, put_otm: float = 0.10, call_otm: float = 0.05) -> Result:
     def hook(st: OverlayState, d, i, days):
         st.buy_shares(d, st.cash)
