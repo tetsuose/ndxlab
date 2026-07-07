@@ -72,7 +72,7 @@ def dynamic_convexity(df: pd.DataFrame, mkt: OptionsMarket, start: str, end: str
     calls: list[OptionPos] = []     # call sleeve
     reserve = 0.0
     streak = 0
-    flows, values = [], pd.Series(0.0, index=idx)
+    flows, values, events = [], pd.Series(0.0, index=idx), []
 
     def sleeve_val(d) -> float:
         return t_sh * float(df.at[d, "tqqq"]) + mkt.mtm(d, calls)
@@ -130,25 +130,31 @@ def dynamic_convexity(df: pd.DataFrame, mkt: OptionsMarket, start: str, end: str
             flows.append((d, -m))
 
             if n_low >= 2:
+                action = f"BOTTOM deploy {m + reserve:,.0f} -> sleeve"
                 sleeve_buy(d, i, m + reserve)
                 reserve = 0.0
             elif n_low == 1:
-                q_sh += m / qqq_px
                 dep = reserve * P["mild_deploy"]
-                q_sh += dep / qqq_px
+                action = f"MILD buy QQQ {m:,.0f} +deploy {dep:,.0f}"
+                q_sh += (m + dep) / qqq_px
                 reserve -= dep
             elif crash:
-                reserve += sleeve_sell(d, 0.5)
+                got = sleeve_sell(d, 0.5)
+                action = f"CRASH sell half sleeve {got:,.0f} -> reserve"
+                reserve += got
                 q_sh += m / qqq_px
             elif expensive:
+                action = "EXPENSIVE cash -> reserve"
                 reserve += m
             elif streak >= P["streak_min"]:
-                reserve += sleeve_sell(d, P["trim"])
+                got = sleeve_sell(d, P["trim"])
+                action = f"OVERHEAT trim sleeve {got:,.0f} -> reserve"
+                reserve += got
                 q_sh += m / qqq_px
             else:
-                q_sh += m / qqq_px
                 drip = reserve * P["drip"]
-                q_sh += drip / qqq_px
+                action = f"NORMAL buy QQQ {m:,.0f} +drip {drip:,.0f}"
+                q_sh += (m + drip) / qqq_px
                 reserve -= drip
 
             # maintenance: roll calls every roll_m months, enforce caps
@@ -169,10 +175,17 @@ def dynamic_convexity(df: pd.DataFrame, mkt: OptionsMarket, start: str, end: str
                 q_sh += (reserve - P["reserve_cap"] * V) / qqq_px
                 reserve = P["reserve_cap"] * V
 
+            events.append({"date": d, "action": action.split()[0], "detail": action,
+                           "n_low": n_low, "cape_pct": float(row["cape_pct"]),
+                           "dd2y": float(row["dd2y"]), "vix5": float(row["vix5"]),
+                           "value_qqq": q_sh * qqq_px, "value_sleeve": sleeve_val(d),
+                           "reserve": reserve})
+
         values.loc[d] = q_sh * qqq_px + reserve + sleeve_val(d)
 
     label = "动态凸性 (Call袖)" if sleeve == "calls" else "动态凸性 (TQQQ袖)"
-    return Result(label, start, values, flows)
+    return Result(label, start, values, flows,
+                  events=pd.DataFrame(events).set_index("date"))
 
 
 def main() -> None:
