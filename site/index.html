@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ndxlab — 纳指定投策略回测</title>
+<title>ndxlab — 动态凸性 $1M 计划实盘跟踪</title>
 <style>
 :root{
   --surface-1:#fcfcfb; --page:#f9f9f7;
   --ink-1:#0b0b0b; --ink-2:#52514e; --ink-mut:#898781;
   --grid:#e1e0d9; --axis:#c3c2b7; --border:rgba(11,11,11,.10);
   --s-qqq:#2a78d6; --s-tqqq:#1baf7a; --s-sig:#eda100; --s-lev:#008300;
-  --bad:#d03b3b; --good:#006300;
+  --bad:#d03b3b; --good:#006300; --warnbg:rgba(237,161,0,.08);
 }
 @media (prefers-color-scheme: dark){
   :root{
@@ -18,7 +18,7 @@
     --ink-1:#ffffff; --ink-2:#c3c2b7; --ink-mut:#898781;
     --grid:#2c2c2a; --axis:#383835; --border:rgba(255,255,255,.10);
     --s-qqq:#3987e5; --s-tqqq:#199e70; --s-sig:#c98500; --s-lev:#008300;
-    --bad:#e66767; --good:#0ca30c;
+    --bad:#e66767; --good:#0ca30c; --warnbg:rgba(201,133,0,.10);
   }
 }
 *{box-sizing:border-box;margin:0;padding:0}
@@ -31,20 +31,16 @@ h2{font-size:19px;margin:40px 0 6px}
 .card{background:var(--surface-1);border:1px solid var(--border);border-radius:10px;padding:18px;margin-top:14px}
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin-top:14px}
 .tile{background:var(--surface-1);border:1px solid var(--border);border-radius:10px;padding:16px 18px}
-.tile .k{font-size:13px;color:var(--ink-2);display:flex;align-items:center;gap:7px}
-.tile .swatch{width:10px;height:10px;border-radius:3px;display:inline-block}
-.tile .v{font-size:30px;font-weight:650;margin-top:2px}
+.tile .k{font-size:13px;color:var(--ink-2)}
+.tile .v{font-size:26px;font-weight:650;margin-top:2px}
 .tile .d{font-size:12.5px;color:var(--ink-mut);margin-top:2px}
 table{border-collapse:collapse;width:100%;font-size:13.5px;margin-top:10px}
 th,td{padding:7px 10px;text-align:right;border-bottom:1px solid var(--grid)}
 th:first-child,td:first-child{text-align:left}
+td.act{text-align:left}
 th{color:var(--ink-2);font-weight:600;font-size:12.5px}
 td{font-variant-numeric:tabular-nums}
 .ok{color:var(--good);font-weight:600}.fail{color:var(--bad);font-weight:600}
-.filters{display:flex;gap:6px;flex-wrap:wrap;margin-top:14px}
-.filters button{font:inherit;font-size:13px;padding:5px 14px;border-radius:16px;border:1px solid var(--border);
-  background:var(--surface-1);color:var(--ink-2);cursor:pointer}
-.filters button[aria-pressed="true"]{background:var(--ink-1);color:var(--page);border-color:var(--ink-1);font-weight:600}
 .legend{display:flex;gap:16px;font-size:12.5px;color:var(--ink-2);margin:10px 0 0 2px;flex-wrap:wrap}
 .legend span{display:flex;align-items:center;gap:6px}
 .legend i{width:14px;height:3px;border-radius:2px;display:inline-block}
@@ -56,162 +52,122 @@ svg text{font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
 .tt .row{display:flex;justify-content:space-between;gap:14px}
 .chartbox{overflow-x:auto}
 a{color:var(--s-qqq)}
+.progress{display:flex;height:16px;border-radius:8px;overflow:hidden;border:1px solid var(--border);margin-top:10px}
+.badge{display:inline-block;font-size:11.5px;padding:1px 7px;border-radius:9px;border:1px solid var(--border);color:var(--ink-2);margin-left:6px}
+.honest{border-left:4px solid var(--s-sig);background:var(--warnbg)}
+.honest li{margin:4px 0}
+details{margin-top:14px}
+details summary{cursor:pointer;font-weight:600;font-size:15px;padding:12px 18px;background:var(--surface-1);
+  border:1px solid var(--border);border-radius:10px;list-style:none}
+details summary::before{content:"▸ ";color:var(--ink-mut)}
+details[open] summary::before{content:"▾ "}
 footer{margin-top:48px;color:var(--ink-mut);font-size:12.5px;border-top:1px solid var(--grid);padding-top:16px}
 </style>
 </head>
 <body>
 <div class="wrap">
-  <h1>每月定投 QQQ 是投资纳指的最优解吗？</h1>
-  <p class="sub">「三信号动态仓位框架」（CAPE + DD + VIX）独立复现审计 · 数据截至 <span id="endDate"></span> · 每月月初定投 $10,000</p>
+  <h1>「动态凸性」$1M 投资计划 · 实盘跟踪</h1>
+  <p class="sub">按固定规则每月第一个交易日机械执行一次 · 每交易日自动更新 · 数据截至 <span id="asOf"></span> ·
+    策略如何选出：<a href="research.html">研究档案</a></p>
 
-  <div class="card" id="verdict">
-    <b>复现结论：</b>QQQ / TQQQ 两条定投基线与原文一致（✅ 复现成功）；三信号策略的头条数字
-    —— 平均 IRR 34.0%、平均回撤 -52%、终值 119.4 倍 —— 按公布规则<b class="fail">无法复现</b>。
-    字面规则得到的平均 IRR 为 <b>18.7%</b>；即使采用对原文最有利的规则变体也只有 25.3%。
-    原文 2000/2005 起点的「33 倍」「29 倍」只有在<b>不把大底时 2×/3× 的额外投入计入本金</b>时才能对上。
-    详见 <a href="https://github.com/tetsuose/ndxlab" rel="noopener">代码仓库</a> 的 docs/reproduction.md。
+  <h2>计划</h2>
+  <div class="card" id="planCard">
+    <b>规格：</b>总预算 <b>$1,000,000</b>，起始决策日 <b>2026-07-01</b>。
+    首月投入 <b>$200,000</b>；2026-08 起每个月第一个交易日投入 <b>$13,300</b>，共 60 个月至 2031-07
+    （差额 $2,000 并入最后一个月，累计投入恰为 $1,000,000）。此后月供为 0，策略继续自主运作。
+    未投入的预算放在场外现金池，按 3 个月国债利率复利。
+    <div class="progress" id="planBar"></div>
+    <div class="note" id="planBarNote"></div>
   </div>
 
-  <h2>三种策略 · 五起点平均（2000/2005/2010/2015/2020）</h2>
-  <div class="tiles" id="tiles"></div>
-  <p class="note">倍数 = 终值 ÷ 实际总投入（含三信号在低位的额外投入）。IRR 为资金加权年化（XIRR）。</p>
+  <h2>本月信号面板</h2>
+  <div class="card" id="trackerCard"></div>
 
-  <h2>原文声称 vs 本复现</h2>
-  <div class="card" style="overflow-x:auto">
-    <table id="claims">
-      <thead><tr><th>指标</th><th>原文声称</th><th>本复现</th><th>判定</th></tr></thead>
-      <tbody>
-        <tr><td>QQQ 平均 IRR</td><td>19.2%</td><td>19.6%</td><td class="ok">✅ 一致</td></tr>
-        <tr><td>TQQQ 平均 IRR / 平均 MDD</td><td>37.3% / -83.7%</td><td>38.4% / -83.9%</td><td class="ok">✅ 一致</td></tr>
-        <tr><td>TQQQ 2000 起点 MDD</td><td>-92.8%</td><td>-93.2%</td><td class="ok">✅ 一致</td></tr>
-        <tr><td>三信号 平均 IRR</td><td>34.0%</td><td>18.7%（最有利变体 25.3%）</td><td class="fail">❌ 无法复现</td></tr>
-        <tr><td>三信号 平均倍数</td><td>119.4x</td><td>10.1x</td><td class="fail">❌ 无法复现</td></tr>
-        <tr><td>三信号 2000 起点倍数</td><td>33x</td><td>20.3x（若漏算额外本金则 32.2x）</td><td class="fail">⚠️ 口径问题</td></tr>
-        <tr><td>三信号 2015/2020 相对 QQQ</td><td>约 0.9 倍</td><td>0.74x / 1.08x（平均 0.91）</td><td class="ok">✅ 一致</td></tr>
-        <tr><td>2010 起点终值高于 TQQQ</td><td>高于</td><td>7.2x vs 62.2x，远低于</td><td class="fail">❌ 不成立</td></tr>
-      </tbody>
-    </table>
+  <h2>当前状态</h2>
+  <div class="tiles" id="statTiles"></div>
+  <div class="card">
+    <div id="alloc"></div>
+    <p class="note" id="statNote"></p>
   </div>
 
-  <h2>组合总值走势（对数轴）</h2>
-  <div class="filters" id="startFilters" role="group" aria-label="起点年份"></div>
+  <h2>总财富曲线（对数轴）</h2>
   <div class="card chartbox">
     <div class="legend">
-      <span><i style="background:var(--s-qqq)"></i>定投 QQQ</span>
-      <span><i style="background:var(--s-tqqq)"></i>定投 TQQQ</span>
-      <span><i style="background:var(--s-sig)"></i>三信号</span>
+      <span><i style="background:var(--s-sig)"></i>动态凸性 + 场外现金池</span>
+      <span><i style="background:var(--s-qqq)"></i>同现金流 QQQ + 场外现金池</span>
     </div>
-    <div id="curveChart"></div>
-    <p class="note" id="curveNote"></p>
+    <div id="wealthChart"></div>
+    <p class="note">总财富 = 策略组合（QQQ + TQQQ 袖 + 储备仓）+ 场外现金池。对照线为完全相同现金流下无脑买入 QQQ（现金池口径相同）。计划刚起步，历史点还很少——曲线会随每个月的执行自动变长。</p>
   </div>
 
-  <h2>分起点指标</h2>
-  <div class="card chartbox"><div id="irrChart"></div></div>
-  <div class="card chartbox"><div id="mddChart"></div></div>
+  <h2>逐月操作台账</h2>
   <div class="card" style="overflow-x:auto">
-    <table id="metricsTable">
-      <thead><tr><th>起点</th><th>策略</th><th>IRR</th><th>最大回撤</th><th>总投入</th><th>终值</th><th>倍数</th><th>相对 QQQ</th></tr></thead>
+    <table id="ledger">
+      <thead><tr><th>决策日</th><th>动作</th><th>本月投入</th><th>分支金额</th><th>组合市值</th><th>场外现金池</th><th>总财富</th></tr></thead>
       <tbody></tbody>
     </table>
+    <p class="note">每个决策日一行（含正常定投月份），新月份在上。「分支金额」是当月分支实际搬动的钱：大底 = 买入 TQQQ 的总额；小底/正常 = 从储备加投 QQQ 的金额；急跌/过热 = 卖袖回收金额；高估 = 存入储备的金额。上限修剪单独标注。</p>
   </div>
 
-  <h2>期权篇：增强收益或买保险，哪个真的有用？</h2>
+  <h2>策略规则（全部事先定死，无相机决策）</h2>
   <div class="card">
-    <b>方法：</b>无免费历史期权链，用 Black-Scholes + ^VXN 隐波 + 偏斜 + 均值回归期限结构合成价格，
-    并用 <b>CBOE 真实 BXN 备兑指数校准</b>（合成 8.82% vs 真实 8.84% CAGR，2009-2026）。买入付 103%、卖出收 97% 模拟价差。
-    详见仓库 docs/options.md。
-  </div>
-  <div class="legend" style="margin-top:14px">
-    <span><i style="background:var(--s-qqq);height:10px;width:10px;border-radius:5px"></i>基线（无期权）</span>
-    <span><i style="background:var(--s-tqqq);height:10px;width:10px;border-radius:5px"></i>收益增强</span>
-    <span><i style="background:var(--s-sig);height:10px;width:10px;border-radius:5px"></i>保险</span>
-    <span><i style="background:var(--s-lev);height:10px;width:10px;border-radius:5px"></i>期权杠杆</span>
-  </div>
-  <div class="card chartbox"><div id="scatterChart"></div>
-    <p class="note">五起点平均。左上 = 更优（高收益、浅回撤）。LEAPS 全仓（平均 IRR 为负、MDD -95%+）超出坐标范围未画出。</p>
-  </div>
-  <div class="card" style="overflow-x:auto">
-    <table id="optTable">
-      <thead><tr><th>策略</th><th>类别</th><th>平均 IRR</th><th>平均 MDD</th><th>平均倍数</th><th>Calmar</th></tr></thead>
-      <tbody></tbody>
-    </table>
-  </div>
-  <div class="card">
-    <ol style="padding-left:20px;display:grid;gap:8px;font-size:14px">
-      <li><b>没有任何期权叠加显著提升风险调整后收益</b>——Calmar 前四名全部与无期权的 DCA QQQ 打平（0.61-0.62）。期权经校准后是公平定价的，叠加只是移动风险位置再扣摩擦。</li>
-      <li><b>保护 Put = 公平保险</b>：10%OTM/3月每年花约 4pp 收益，回撤 -36%→-27%，Calmar 不变。按风险承受力买，别按收益预期买。</li>
-      <li><b>备兑在纳指上是负优化</b>：纳指收益集中在少数大涨月，卖 Call 正好卖掉它们（真实 BXN 16.7 年年化 8.8% vs QQQ 19.9%）。</li>
-      <li><b>给 TQQQ 买尾部保险买不到</b>：滚动 OTM Put 只把 -84% 改善 2~5pp。纳指的深回撤是多年阴跌，Put 到期作废、行权价随市场下移——保得住跳崖，保不住阴跌。SQQQ 对照组更差。<b>控制杠杆回撤的唯一办法是降杠杆。</b></li>
-      <li><b>「现金 70% + 30% 十二月期 ATM Call」是比 TQQQ 形状更好的杠杆</b>：IRR 23.1%、MDD -44.9%（2000 起点 -53% vs TQQQ -93%），凸性自动去杠杆、亏损有硬底。但对长端隐波假设敏感，其相对 QQQ 的超额在压力定价下消失——当结构选择用，别当 alpha 用。</li>
-      <li><b>全仓滚动 LEAPS 是灾难</b>（平均 IRR 为负）：单笔亏损有限 ≠ 组合有底，期权杠杆必须配大比例现金袖。</li>
+    <b>三个信号（每月第一个交易日，用前一收盘为止的数据，无前视）：</b>
+    <ol style="padding-left:20px;margin-top:6px;display:grid;gap:4px;font-size:14px">
+      <li><b>估值便宜</b>：Shiller CAPE（标普 500 代理）在滚动 30 年窗口中的分位 &lt; 25%</li>
+      <li><b>深度回撤</b>：NDX（5 日均）距滚动 2 年高点回撤超过 20%</li>
+      <li><b>极度恐慌</b>：VIX 5 日均值 &gt; 40</li>
     </ol>
-  </div>
-
-  <h2>最终答案：组合策略「动态凸性」</h2>
-  <div class="card">
-    <b>设计：</b>修复版三信号（CAPE 滚动 30 年分位 + 滚动 2 年高点回撤 + VIX）驱动的动态仓位——
-    大底把内部储备仓全部打进 TQQQ 杠杆袖（上限 40%），高估期存钱（储备上限 30%），过热缓慢减仓。
-    每月固定投 $10k，无额外注资，参数事先定死、零搜索。详见仓库 docs/combined.md。
-  </div>
-  <div class="card" style="overflow-x:auto">
-    <table id="combTable">
-      <thead><tr><th>策略</th><th>平均 IRR</th><th>平均 MDD</th><th>平均倍数</th><th>Calmar</th></tr></thead>
-      <tbody></tbody>
+    <div style="margin-top:12px"><b>六分支决策树（n = 亮灯数，自上而下取第一个命中）：</b></div>
+    <table>
+      <thead><tr><th>条件</th><th style="text-align:left">动作</th></tr></thead>
+      <tbody>
+        <tr><td>n ≥ 2（大底）</td><td class="act">本月投入 + <b>全部储备</b> 买入 TQQQ 杠杆袖</td></tr>
+        <tr><td>n = 1（小底）</td><td class="act">本月投入买 QQQ，另从储备取 <b>1/3</b> 加投 QQQ</td></tr>
+        <tr><td>25 日急跌 &gt; 12%</td><td class="act">卖出杠杆袖<b>一半</b>入储备；本月投入买 QQQ</td></tr>
+        <tr><td>高估（CAPE 分位 &gt; 70% 且贴近 2 年高点）</td><td class="act">本月投入<b>存入储备</b>，不买股票</td></tr>
+        <tr><td>过热连续 ≥ 6 个月（CAPE 分位 &gt; 85% 或 VIX &lt; 12）</td><td class="act">卖出杠杆袖 <b>1/12</b> 入储备；本月投入买 QQQ</td></tr>
+        <tr><td>其余</td><td class="act">正常定投：本月投入买 QQQ + 储备 <b>1/6</b> 滴灌买 QQQ</td></tr>
+      </tbody>
     </table>
-  </div>
-  <div class="card">
-    <b>为什么选它：</b>唯一在不增加回撤的前提下同时提升 IRR、终值倍数（近 2 倍）和 Calmar 的策略；
-    五个起点对 QQQ 定投四胜一平；不含期权，零定价模型风险。
-    <br><b>三句实话：</b>①超额主要由 2008 一次危机兑现（样本 n=1）；②Calmar 优势对回撤阈值敏感
-    （放宽到 -18% 会多抓 2020 年 4 月的底、却拿着 TQQQ 进 2022 年熊市，Calmar 掉到 0.58）；
-    ③嫌规则复杂就选 QQQ 定投（0.61），差距是「更好」不是「碾压」。
-    <br><b>机制发现：</b>危机抄底要用 TQQQ 不要用期权——恐慌期 VXN 45~60，买 Call 等于按天价隐波买凸性
-    （Call 袖版本 MDD 反而到 -60%）；期权凸性只适合平静期低隐波时做静态杠杆。
+    <div style="margin-top:12px;font-size:14px"><b>两个硬上限：</b>储备仓 ≤ 组合的 <b>30%</b>（超出部分强制买 QQQ）；TQQQ 杠杆袖 ≤ 组合的 <b>40%</b>（每 6 个月检查一次，超出削到上限、换成 QQQ）。</div>
+    <p class="note">完整设计依据、五起点回测与稳健性检验见 <a href="research.html">研究档案</a> 及仓库 docs/combined.md。</p>
   </div>
 
-  <h2>$1M 模拟仓 · 长期跟踪</h2>
-  <div class="card" id="trackerCard"></div>
-  <div class="card">
-    <div style="display:flex;gap:18px;flex-wrap:wrap;align-items:center">
-      <div style="flex:1;min-width:260px">
-        <label for="simStart" style="font-size:13px;color:var(--ink-2)">起始月份：<b id="simStartLabel"></b></label>
-        <input type="range" id="simStart" min="0" value="0" step="1" style="width:100%">
-      </div>
-      <div class="filters" id="simAdd" role="group" aria-label="每月追加">
-        <button data-m="10000" aria-pressed="true">每月追加 $10k</button>
-        <button data-m="0" aria-pressed="false">仅一次性 $1M</button>
-      </div>
-    </div>
-    <div class="tiles" id="simTiles" style="margin-top:16px"></div>
-    <div class="legend" style="margin-top:14px">
-      <span><i style="background:var(--s-sig)"></i>动态凸性（TQQQ 袖）</span>
-      <span><i style="background:var(--s-qqq)"></i>同现金流买入 QQQ</span>
-    </div>
-    <div class="chartbox"><div id="simChart"></div></div>
-    <div id="simAlloc" style="margin-top:12px"></div>
-    <p class="note">初始一次性投入 $1,000,000，按「动态凸性（TQQQ 袖）」规则每月第一个交易日机械执行；对照线为完全相同现金流下无脑买入 QQQ。曲线与回撤为月度粒度（日内回撤更深）。「仅一次性」模式下高估存钱分支无新钱可存，策略特征减弱，属规则的诚实结果。</p>
-  </div>
-  <div class="card">
-    <b style="font-size:14px">操作日志（非正常定投月份）</b>
-    <div style="max-height:320px;overflow-y:auto;margin-top:8px">
-      <table id="simOps"><thead><tr><th>月份</th><th>动作</th><th>金额</th></tr></thead><tbody></tbody></table>
-    </div>
+  <h2>必须一起说的实话</h2>
+  <div class="card honest">
+    <ul style="padding-left:20px;font-size:14px">
+      <li>回测中的超额收益<b>主要由 2008 一次危机兑现</b>——大底检测器 2000-2026 年间只在 2008-11 至 2009-04 触发过，样本本质上 n=1。</li>
+      <li>Calmar 优势<b>对回撤阈值敏感</b>：把 -20% 放宽到 -18% 会多抓 2020 年 4 月的底、却拿着 TQQQ 进 2022 年熊市，Calmar 从 0.68 掉到 0.58（低于 QQQ 定投的 0.61）。</li>
+      <li><b>退出规则弱于入场规则</b>：多年阴跌中 n ≥ 1 会把「急跌」「过热」两个卖出分支锁死，杠杆袖只能硬扛（2000-2002 形态即如此）。这是框架已知且未解决的设计矛盾。</li>
+      <li>本页曲线与最大回撤为<b>月度粒度</b>（每月只有决策日一个数据点），日内与日间的真实回撤更深。</li>
+      <li><b>回测非未来。</b>本页是个人研究的公开跟踪，不构成任何投资建议；杠杆 ETF 的回撤是真实代价。</li>
+    </ul>
   </div>
 
-  <h2>为什么复现不出来</h2>
-  <div class="card">
-    <ol style="padding-left:20px;display:grid;gap:8px;font-size:14px">
-      <li><b>CAPE「便宜」信号是死的。</b>按 1871 年以来全历史分位，现代 CAPE 几乎永远高于 20% 分位——该信号 1990 年后从未触发，「大底」只能靠 DD+VIX 同时亮，2000-2026 年间只有 2008-11 至 2009-04 共 6 个月达标。2002、2020、2022 全部落空。</li>
-      <li><b>DD&gt;20% 连亮约 13 年。</b>NDX 跌 83% 后直到 2014 年才回前高，「小底双倍投入」在 2001-2014 每月触发。2000 起点实际投入 $5.05M，比基础定投多 59%——终值优势大半来自多投的钱，不是择时。</li>
-      <li><b>「高估不投」在 2015 年后造成严重现金拖累。</b>2010/2015/2020 起点分别有 87/87/45 个月不买股票，错过史上最强牛市段，且这三个起点一次大底都没等到。三信号在 2015 起点跑输无脑定投 QQQ。</li>
-    </ol>
-  </div>
+  <details id="drill">
+    <summary>历史演练（不是实盘跟踪）：同一计划规格套在历史任意起点</summary>
+    <div class="card">
+      <p class="note" style="margin-top:0">下面把<b>完全相同的规格</b>（首月 $200k + $13,300 × 60 个月 + 场外现金池吃国债利息）套在历史上任选的起点，看这套计划在过去会怎么走。<b>这是演练，不是实盘记录</b>；起点可选说明结果对入场时机敏感。</p>
+      <div style="margin-top:10px">
+        <label for="drillStart" style="font-size:13px;color:var(--ink-2)">起始月份：<b id="drillStartLabel"></b></label>
+        <input type="range" id="drillStart" min="0" value="0" step="1" style="width:100%">
+      </div>
+      <div class="tiles" id="drillTiles" style="margin-top:16px"></div>
+      <div class="legend" style="margin-top:14px">
+        <span><i style="background:var(--s-sig)"></i>动态凸性 + 现金池</span>
+        <span><i style="background:var(--s-qqq)"></i>同现金流 QQQ + 现金池</span>
+      </div>
+      <div class="chartbox"><div id="drillChart"></div></div>
+    </div>
+  </details>
 
   <footer>
-    数据源：Yahoo Finance（分红调整价）· CBOE VIX · FRED DGS3MO · multpl.com CAPE（Shiller 口径）。
-    2010-02 之前 TQQQ 为合成序列（3×NDX 日收益 − 利率拖累，与真实 TQQQ 重叠段校准，日收益相关性 0.9986）。
-    信号于每月首个交易日以前一收盘为止的数据计算，无前视。<br><br>
-    本页面为量化研究复现，<b>不构成任何投资建议</b>。杠杆 ETF 的回撤是真实代价。
+    数据源：Yahoo Finance（分红调整价）· CBOE VIX · FRED DGS3MO · multpl.com CAPE（Shiller 口径，标普 500 代理而非纳指自身估值）。
+    2010-02 之前 TQQQ 为合成序列（3×NDX 日收益 − 利率拖累，与真实 TQQQ 重叠段校准）。
+    信号于每月首个交易日以前一收盘为止的数据计算，无前视。
+    浏览器端状态机与 Python 回测引擎逐月交叉验证（backtest/test_sim_parity.py，相对误差 &lt; 2e-3）。<br><br>
+    <b>本页不构成任何投资建议。</b>
+    · <a href="research.html">研究档案：复现审计 / 期权矩阵 / 策略对比</a>
     · <a href="https://github.com/tetsuose/ndxlab" rel="noopener">GitHub: tetsuose/ndxlab</a>
   </footer>
 </div>
@@ -220,44 +176,54 @@ footer{margin-top:48px;color:var(--ink-mut);font-size:12.5px;border-top:1px soli
 
 <script src="sim.js"></script>
 <script>
-const NAMES = {qqq:"定投 QQQ", tqqq:"定投 TQQQ", signal:"三信号"};
-const COLORS = {qqq:"var(--s-qqq)", tqqq:"var(--s-tqqq)", signal:"var(--s-sig)"};
-const KEYS = ["qqq","tqqq","signal"];
-const fmt$ = v => v >= 1e6 ? "$"+(v/1e6).toFixed(v>=1e7?0:1)+"M" : "$"+Math.round(v/1e3)+"k";
+const PLAN = {
+  start: "2026-07-01",
+  budget: 1_000_000,
+  monthly: 13_300,
+  initial: 186_700,   // first month = initial + monthly = $200,000
+  kMonths: 61,        // 2026-07 .. 2031-07
+  lastExtra: 2_000,   // folded into the last contribution month
+};
+const fmt$ = v => v >= 1e6 ? "$"+(v/1e6).toFixed(v>=1e7?1:2)+"M" : "$"+Math.round(v/1e3)+"k";
 const fmtFull = v => "$"+Math.round(v).toLocaleString("en-US");
-let DB, curYear;
+const fmtSign = v => (v>=0?"+":"−")+"$"+Math.round(Math.abs(v)).toLocaleString("en-US");
+const pct = (v,d=1) => (v*100).toFixed(d)+"%";
+const ACT = {
+  BOTTOM:"大底：投入+全部储备 → TQQQ", MILD:"小底：买 QQQ + 储备 1/3 加投",
+  CRASH:"急跌：卖出杠杆袖一半 → 储备", EXPENSIVE:"高估：本月投入 → 储备",
+  OVERHEAT:"过热：杠杆袖减仓 1/12 → 储备", NORMAL:"正常定投：买 QQQ + 储备滴灌",
+};
+let DB;
 
 fetch("data.json").then(r=>r.json()).then(d=>{ DB=d; init(); });
 
 function init(){
-  document.getElementById("endDate").textContent = DB.end;
-  buildTiles(); buildFilters(); buildMetricsTable();
-  setYear("2000");
-  buildBars("irrChart","irr_pct","IRR（资金加权年化，%）",1);
-  buildBars("mddChart","mdd_pct","最大回撤（组合总值路径，%）",1);
-  if(DB.options) buildOptions();
-  if(DB.combined) buildCombined();
-  if(DB.sim) buildSimSection();
+  document.getElementById("asOf").textContent = DB.tracker.as_of;
+  const i0 = DB.sim.months.indexOf(PLAN.start);
+  if(i0 < 0){
+    document.getElementById("planCard").insertAdjacentHTML("beforeend",
+      `<p class="fail">数据缺少起始决策日 ${PLAN.start}，无法渲染实盘状态。</p>`);
+    return;
+  }
+  const r = ndxSim.runSim(DB.sim, i0, PLAN.monthly, PLAN.initial,
+    {kMonths: PLAN.kMonths, lastExtra: PLAN.lastExtra, budget: PLAN.budget});
+  buildPlanBar(r);
+  buildTracker();
+  buildStats(r, i0);
+  drawWealthChart("wealthChart", r, DB.sim, i0);
+  buildLedger(r);
+  buildDrill();
 }
 
-const ACT_LABEL = {BOTTOM:"大底：全储备买入 TQQQ", MILD:"小底：储备 1/3 加投 QQQ",
-  CRASH:"急跌：卖出杠杆袖一半", EXPENSIVE:"高估：新钱存入储备",
-  OVERHEAT:"过热：减仓杠杆袖 1/12", SLEEVE_CAP:"上限修剪：袖→QQQ", NORMAL:"正常定投"};
-let simMonthly = 10000;
-
-function buildSimSection(){
-  buildTracker();
-  const sl = document.getElementById("simStart");
-  sl.max = DB.sim.months.length - 13;
-  sl.addEventListener("input", renderSim);
-  document.getElementById("simAdd").addEventListener("click", e=>{
-    const b = e.target.closest("button"); if(!b) return;
-    simMonthly = +b.dataset.m;
-    document.querySelectorAll("#simAdd button").forEach(x=>
-      x.setAttribute("aria-pressed", x===b ? "true":"false"));
-    renderSim();
-  });
-  renderSim();
+function buildPlanBar(r){
+  const invested = r.contributed, pending = Math.max(0, PLAN.budget - invested);
+  const monthsDone = Math.min(r.ledger.length, PLAN.kMonths);
+  document.getElementById("planBar").innerHTML =
+    `<div style="width:${(invested/PLAN.budget*100).toFixed(2)}%;background:var(--s-sig)" title="已投入"></div>
+     <div style="flex:1;background:var(--grid)" title="待投入"></div>`;
+  document.getElementById("planBarNote").textContent =
+    `已投入 ${fmtFull(invested)}（${(invested/PLAN.budget*100).toFixed(1)}%） · `+
+    `待投入 ${fmtFull(pending)} · 投入月进度 ${monthsDone} / ${PLAN.kMonths}`;
 }
 
 function buildTracker(){
@@ -267,14 +233,14 @@ function buildTracker(){
       <span style="width:10px;height:10px;border-radius:50%;background:${on?"var(--s-sig)":"var(--grid)"};border:1px solid var(--border)"></span>
       <span style="font-size:13px;color:${on?"var(--ink-1)":"var(--ink-mut)"}">${label} ${val}</span></span>`;
   let action;
-  if(t.n_low>=2) action = "大底：三倍力度买入 TQQQ 杠杆袖";
-  else if(t.n_low===1) action = "小底：加投 QQQ 并滴灌储备";
-  else if(f.crash) action = "急跌预警：减半杠杆袖";
-  else if(f.expensive) action = "高估：本月新钱存入储备仓";
+  if(t.n_low>=2) action = "大底：本月投入+全部储备买入 TQQQ 杠杆袖";
+  else if(t.n_low===1) action = "小底：投入买 QQQ，储备 1/3 加投";
+  else if(f.crash) action = "急跌：卖出杠杆袖一半";
+  else if(f.expensive) action = "高估：本月投入存入储备仓";
   else if(f.overheated) action = "正常定投；若过热已连续 6 个月则减仓杠杆袖 1/12";
   else action = "正常定投 QQQ + 储备滴灌";
   document.getElementById("trackerCard").innerHTML = `
-    <b>本月信号面板</b> <span class="note">决策日 ${t.decision_day} · 数据截至 ${t.as_of} · 每日自动更新</span>
+    <b>决策日 ${t.decision_day}</b> <span class="note">数据截至 ${t.as_of} · 每交易日自动更新</span>
     <div style="margin-top:10px">
       ${lamp(f.cape_cheap, "估值便宜", `CAPE分位 ${(t.cape_pct*100).toFixed(0)}%（阈值<25%）`)}
       ${lamp(f.dd_deep, "深度回撤", `${(t.dd2y*100).toFixed(1)}%（阈值<-20%）`)}
@@ -285,306 +251,135 @@ function buildTracker(){
     <div style="margin-top:8px;font-size:14px"><b>本月动作：</b>${action}</div>`;
 }
 
-function renderSim(){
-  const sim = DB.sim;
-  const i0 = +document.getElementById("simStart").value;
-  document.getElementById("simStartLabel").textContent = sim.months[i0].slice(0,7);
-  const r = ndxSim.runSim(sim, i0, simMonthly, 1_000_000);
+function buildStats(r, i0){
+  const W = r.wealthTerminal, Wq = r.benchWealthTerminal;
+  const gain = W - PLAN.budget, gainQ = Wq - PLAN.budget;
+  const irr = isFinite(r.wealthIrr) ? pct(r.wealthIrr) : "—";
+  const irrQ = isFinite(r.benchWealthIrr) ? pct(r.benchWealthIrr) : "—";
+  document.getElementById("statTiles").innerHTML = [
+    ["总财富", fmtFull(W), `同现金流 QQQ 对照：${fmtFull(Wq)}`],
+    ["累计收益（总财富 − 总预算）", fmtSign(gain)+`（${pct(gain/PLAN.budget,2)}）`, `QQQ 对照：${fmtSign(gainQ)}`],
+    ["XIRR（总财富口径）", irr, irr==="—" ? "窗口不足一个月，暂无年化" : `QQQ 对照：${irrQ}（窗口不足一年时年化意义有限）`],
+    ["最大回撤（月度）", pct(r.wealthMdd), `QQQ 对照：${pct(r.benchWealthMdd)}`],
+  ].map(x=>`<div class="tile"><div class="k">${x[0]}</div><div class="v">${x[1]}</div><div class="d">${x[2]}</div></div>`).join("");
 
-  document.getElementById("simTiles").innerHTML = [
-    ["当前市值", fmt$(r.terminal), `总投入 ${fmt$(r.contributed)}`],
-    ["XIRR", (r.irr*100).toFixed(1)+"%", `同现金流 QQQ：${(r.benchIrr*100).toFixed(1)}%`],
-    ["最大回撤（月度）", (r.mdd*100).toFixed(1)+"%", `QQQ 对照：${(r.benchMdd*100).toFixed(1)}%`],
-    ["相对 QQQ 终值", (r.terminal/r.benchTerminal).toFixed(2)+"×", `QQQ 终值 ${fmt$(r.benchTerminal)}`],
-  ].map(x=>`<div class="tile"><div class="k">${x[0]}</div><div class="v" style="font-size:24px">${x[1]}</div><div class="d">${x[2]}</div></div>`).join("");
-
-  drawSimChart(r, sim, i0);
-
-  const a = r.alloc, tot = a.qqq + a.tqqq + a.reserve;
-  const seg = (v,c,l)=> v/tot<0.005 ? "" :
-    `<div style="width:${(v/tot*100).toFixed(1)}%;background:${c};height:100%" title="${l}"></div>`;
-  document.getElementById("simAlloc").innerHTML = `
-    <div style="font-size:13px;color:var(--ink-2);margin-bottom:6px">当前配置：
-      QQQ ${(a.qqq/tot*100).toFixed(0)}% · TQQQ ${(a.tqqq/tot*100).toFixed(0)}% · 储备 ${(a.reserve/tot*100).toFixed(0)}%</div>
+  const a = r.alloc, pool = r.pool[r.pool.length-1];
+  const segs = [[a.qqq,"var(--s-qqq)","QQQ"],[a.tqqq,"var(--s-tqqq)","TQQQ"],
+                [a.reserve,"var(--s-sig)","储备"],[pool,"var(--grid)","场外现金"]];
+  const seg = (v,c,l)=> v/W<0.004 ? "" :
+    `<div style="width:${(v/W*100).toFixed(1)}%;background:${c};height:100%" title="${l} ${pct(v/W,0)}"></div>`;
+  document.getElementById("alloc").innerHTML = `
+    <div style="font-size:13px;color:var(--ink-2);margin-bottom:6px">当前配置（占总财富）：
+      ${segs.map(s=>`${s[2]} <b>${pct(s[0]/W,1)}</b>`).join(" · ")}</div>
     <div style="display:flex;height:14px;border-radius:7px;overflow:hidden;border:1px solid var(--border)">
-      ${seg(a.qqq,"var(--s-qqq)","QQQ")}${seg(a.tqqq,"var(--s-tqqq)","TQQQ")}${seg(a.reserve,"var(--grid)","储备")}</div>`;
-
-  const rows = r.ops.filter(o=>o.act!=="NORMAL").slice().reverse().map(o=>
-    `<tr><td>${sim.months[o.i].slice(0,7)}</td><td>${ACT_LABEL[o.act]||o.act}</td>
-     <td>${o.amt>0 ? "$"+Math.round(o.amt).toLocaleString("en-US") : "—"}</td></tr>`);
-  document.querySelector("#simOps tbody").innerHTML =
-    rows.length ? rows.join("") : `<tr><td colspan="3">该区间内全部为正常定投</td></tr>`;
+      ${segs.map(s=>seg(...s)).join("")}</div>`;
+  document.getElementById("statNote").textContent =
+    `口径：数值按最近决策日（${DB.sim.months[DB.sim.months.length-1]}）收盘价计算；`+
+    `总财富 = 策略组合（QQQ + TQQQ + 储备）+ 场外现金池；`+
+    `XIRR 按「$1,000,000 于 ${PLAN.start} 一次性进入体系（含现金池）」的资金加权口径计算。`;
 }
 
-function drawSimChart(r, sim, i0){
-  const cont=document.getElementById("simChart"), tt=document.getElementById("tt");
-  const n = r.vals.length;
-  const W=980,H=340,L=64,R=120,T=16,B=34;
-  const all = r.vals.concat(r.bench).filter(v=>v>0);
+function buildLedger(r){
+  const rows = r.ledger.slice().reverse().map(e=>{
+    const extra = [];
+    if(e.capOverflow>0) extra.push(`储备超限 ${fmtFull(e.capOverflow)} → QQQ`);
+    if(e.capSell>0) extra.push(`袖超限 ${fmtFull(e.capSell)} → QQQ`);
+    return `<tr><td>${DB.sim.months[e.i]}</td>
+      <td class="act">${ACT[e.act]||e.act}${extra.map(x=>`<span class="badge">${x}</span>`).join("")}</td>
+      <td>${e.m>0?fmtFull(e.m):"—"}</td>
+      <td>${e.amt>0.5?fmtFull(e.amt):"—"}</td>
+      <td>${fmtFull(e.V)}</td><td>${fmtFull(e.pool)}</td><td><b>${fmtFull(e.W)}</b></td></tr>`;
+  });
+  document.querySelector("#ledger tbody").innerHTML = rows.join("");
+}
+
+function drawWealthChart(contId, r, sim, i0){
+  const cont=document.getElementById(contId), tt=document.getElementById("tt");
+  const n = r.wealth.length;
+  const W=980,H=340,L=72,R=150,T=16,B=34;
+  const all = r.wealth.concat(r.benchWealth).filter(v=>v>0);
   const lo=Math.min(...all), hi=Math.max(...all);
-  const x=i=>L+(W-L-R)*(n<2?0:i/(n-1));
+  const x=i=>L+(W-L-R)*(n<2?0.5:i/(n-1));
   const y=v=>T+(H-T-B)*(1-(Math.log(v)-Math.log(lo))/(Math.log(hi)-Math.log(lo)||1));
-  let s=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="模拟仓市值走势">`;
-  niceLogTicks(lo,hi).forEach(v=>{
+  let s=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="总财富走势">`;
+  const ticks = niceLogTicks(lo,hi);
+  (ticks.length?ticks:[lo]).forEach(v=>{
     s+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)"/>
         <text x="${L-8}" y="${y(v)+4}" text-anchor="end" font-size="11" fill="var(--ink-mut)">${fmt$(v)}</text>`;
   });
-  const step=Math.max(1,Math.ceil(n/12/8));
-  for(let i=0;i<n;i++){
-    const m=sim.months[i0+i];
-    if(m.slice(5,7)==="01" && (+m.slice(0,4))%step===0)
-      s+=`<text x="${x(i)}" y="${H-10}" text-anchor="middle" font-size="11" fill="var(--ink-mut)">${m.slice(0,4)}</text>`;
+  if(n<=24){
+    const every=Math.max(1,Math.ceil(n/8));
+    for(let i=0;i<n;i+=every)
+      s+=`<text x="${x(i)}" y="${H-10}" text-anchor="middle" font-size="11" fill="var(--ink-mut)">${sim.months[i0+i].slice(0,7)}</text>`;
+  }else{
+    const step=Math.max(1,Math.ceil(n/12/8));
+    for(let i=0;i<n;i++){
+      const m=sim.months[i0+i];
+      if(m.slice(5,7)==="01" && (+m.slice(0,4))%step===0)
+        s+=`<text x="${x(i)}" y="${H-10}" text-anchor="middle" font-size="11" fill="var(--ink-mut)">${m.slice(0,4)}</text>`;
+    }
   }
   s+=`<line x1="${L}" x2="${W-R}" y1="${H-B}" y2="${H-B}" stroke="var(--axis)"/>`;
-  const series=[["动态凸性",r.vals,"var(--s-sig)"],["同现金流 QQQ",r.bench,"var(--s-qqq)"]];
+  const series=[["动态凸性",r.wealth,"var(--s-sig)"],["同现金流 QQQ",r.benchWealth,"var(--s-qqq)"]];
   const ends=[];
   series.forEach(([label,vals,color])=>{
     const pts=vals.map((v,i)=>`${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(" ");
     s+=`<polyline points="${pts}" fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round"/>`;
+    if(n<=24) vals.forEach((v,i)=>{ s+=`<circle cx="${x(i)}" cy="${y(v)}" r="3.5" fill="${color}"/>`; });
     ends.push({label,color,ly:y(vals[vals.length-1])+4});
   });
   ends.sort((a,b)=>a.ly-b.ly);
   for(let i=1;i<ends.length;i++) ends[i].ly=Math.max(ends[i].ly, ends[i-1].ly+15);
   ends.forEach(e=>{ s+=`<text x="${W-R+8}" y="${e.ly}" font-size="12" font-weight="600" fill="${e.color}">${e.label}</text>`; });
-  s+=`<line id="simxh" y1="${T}" y2="${H-B}" stroke="var(--axis)" opacity="0"/>`;
-  s+=`<rect id="simhit" x="${L}" y="${T}" width="${W-L-R}" height="${H-T-B}" fill="transparent"/>`;
+  s+=`<line class="xh" y1="${T}" y2="${H-B}" stroke="var(--axis)" opacity="0"/>`;
+  s+=`<rect class="hit" x="${L}" y="${T}" width="${W-L-R}" height="${H-T-B}" fill="transparent"/>`;
   s+=`</svg>`;
   cont.innerHTML=s;
-  const svg=cont.querySelector("svg"), hair=svg.querySelector("#simxh"), hit=svg.querySelector("#simhit");
+  const svg=cont.querySelector("svg"), hair=svg.querySelector(".xh"), hit=svg.querySelector(".hit");
   hit.addEventListener("mousemove",e=>{
     const pt=svg.createSVGPoint(); pt.x=e.clientX; pt.y=e.clientY;
     const p=pt.matrixTransform(svg.getScreenCTM().inverse());
-    const i=Math.max(0,Math.min(n-1,Math.round((p.x-L)/(W-L-R)*(n-1))));
+    const i=n<2?0:Math.max(0,Math.min(n-1,Math.round((p.x-L)/(W-L-R)*(n-1))));
     hair.setAttribute("x1",x(i)); hair.setAttribute("x2",x(i)); hair.setAttribute("opacity",".6");
     tt.style.display="block";
-    tt.innerHTML=`<div style="color:var(--ink-2);margin-bottom:4px">${sim.months[i0+i].slice(0,7)}</div>
-      <div class="row"><span style="color:var(--s-sig)">动态凸性</span><b>${fmtFull(r.vals[i])}</b></div>
-      <div class="row"><span style="color:var(--s-qqq)">QQQ</span><b>${fmtFull(r.bench[i])}</b></div>`;
+    tt.innerHTML=`<div style="color:var(--ink-2);margin-bottom:4px">${sim.months[i0+i]}</div>
+      <div class="row"><span style="color:var(--s-sig)">动态凸性</span><b>${fmtFull(r.wealth[i])}</b></div>
+      <div class="row"><span style="color:var(--s-qqq)">QQQ</span><b>${fmtFull(r.benchWealth[i])}</b></div>
+      <div class="row"><span>其中现金池</span><b>${fmtFull(r.pool[i])}</b></div>`;
     tt.style.left=Math.min(e.clientX+14,innerWidth-tt.offsetWidth-8)+"px";
     tt.style.top=(e.clientY+14)+"px";
   });
   hit.addEventListener("mouseleave",()=>{ hair.setAttribute("opacity","0"); tt.style.display="none"; });
 }
 
-function buildCombined(){
-  const rows = DB.combined.avg.slice().sort((a,b)=>b.calmar-a.calmar);
-  const best = rows[0];
-  const tb=document.querySelector("#combTable tbody");
-  tb.innerHTML = rows.map(r=>{
-    const hl = r.strategy===best.strategy ? ' style="font-weight:650"' : '';
-    const tag = r.strategy===best.strategy ? ' <span class="ok">← 最终选择</span>' : '';
-    return `<tr${hl}><td>${r.strategy}${tag}</td><td>${r.irr_pct.toFixed(1)}%</td>
-      <td>${r.mdd_pct.toFixed(1)}%</td><td>${r.multiple.toFixed(1)}x</td><td>${r.calmar.toFixed(2)}</td></tr>`;
-  }).join("");
+function buildDrill(){
+  const sl = document.getElementById("drillStart");
+  sl.max = Math.max(0, DB.sim.months.length - 13);
+  sl.addEventListener("input", renderDrill);
+  document.getElementById("drill").addEventListener("toggle", renderDrill);
+  renderDrill();
 }
 
-const FAM_COLOR = {"基线":"var(--s-qqq)","收益增强":"var(--s-tqqq)","保险":"var(--s-sig)","杠杆替代":"var(--s-lev)"};
-
-function buildOptions(){
-  const rows = DB.options.avg.slice().sort((a,b)=>b.calmar-a.calmar);
-  const tb=document.querySelector("#optTable tbody");
-  tb.innerHTML = rows.map(r=>`<tr>
-    <td><span style="background:${FAM_COLOR[r.family]};width:9px;height:9px;border-radius:50%;display:inline-block;margin-right:6px"></span>${r.strategy}</td>
-    <td>${r.family}</td><td>${r.irr_pct.toFixed(1)}%</td><td>${r.mdd_pct.toFixed(1)}%</td>
-    <td>${r.multiple.toFixed(1)}x</td><td>${r.calmar.toFixed(2)}</td></tr>`).join("");
-
-  const pts = rows.filter(r=>r.irr_pct>0);
-  const cont=document.getElementById("scatterChart"), tt=document.getElementById("tt");
-  const W=980,H=420,L=64,R=20,T=28,B=44;
-  const xs=pts.map(p=>p.mdd_pct), ys=pts.map(p=>p.irr_pct);
-  const xlo=Math.min(...xs)-4, xhi=Math.max(...xs)+4;
-  const ylo=Math.min(...ys)-3, yhi=Math.max(...ys)+3;
-  const x=v=>L+(W-L-R)*((v-xlo)/(xhi-xlo));
-  const y=v=>T+(H-T-B)*(1-(v-ylo)/(yhi-ylo));
-  let s=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="期权策略收益-回撤散点">`;
-  s+=`<text x="${L}" y="16" font-size="12.5" font-weight="600" fill="var(--ink-2)">平均 IRR（%，纵轴） vs 平均最大回撤（%，横轴）</text>`;
-  for(let v=Math.ceil(ylo/10)*10; v<=yhi; v+=10)
-    s+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)"/>
-        <text x="${L-8}" y="${y(v)+4}" text-anchor="end" font-size="11" fill="var(--ink-mut)">${v}</text>`;
-  for(let v=Math.ceil(xlo/20)*20; v<=xhi; v+=20)
-    s+=`<line y1="${T}" y2="${H-B}" x1="${x(v)}" x2="${x(v)}" stroke="var(--grid)"/>
-        <text y="${H-24}" x="${x(v)}" text-anchor="middle" font-size="11" fill="var(--ink-mut)">${v}</text>`;
-  const SHORT={"DCA QQQ":"QQQ","DCA TQQQ":"TQQQ"};
-  pts.forEach((p,i)=>{
-    const label = SHORT[p.strategy] || (p.strategy.startsWith("现金+") ? p.strategy.split(" ")[0] : "");
-    s+=`<circle cx="${x(p.mdd_pct)}" cy="${y(p.irr_pct)}" r="7" fill="${FAM_COLOR[p.family]}"
-         stroke="var(--surface-1)" stroke-width="2" data-i="${i}"/>`;
-    if(label) s+=`<text x="${x(p.mdd_pct)}" y="${y(p.irr_pct)-11}" text-anchor="middle" font-size="11.5" font-weight="600" fill="var(--ink-2)">${label}</text>`;
-  });
-  s+=`</svg>`;
-  cont.innerHTML=s;
-  cont.querySelectorAll("circle[data-i]").forEach(c=>{
-    c.addEventListener("mousemove",e=>{
-      const p=pts[+c.dataset.i];
-      tt.style.display="block";
-      tt.innerHTML=`<div style="color:${FAM_COLOR[p.family]};margin-bottom:3px">${p.strategy}</div>
-        <div class="row"><span>IRR</span><b>${p.irr_pct.toFixed(1)}%</b></div>
-        <div class="row"><span>MDD</span><b>${p.mdd_pct.toFixed(1)}%</b></div>
-        <div class="row"><span>倍数</span><b>${p.multiple.toFixed(1)}x</b></div>
-        <div class="row"><span>Calmar</span><b>${p.calmar.toFixed(2)}</b></div>`;
-      tt.style.left=Math.min(e.clientX+14,innerWidth-tt.offsetWidth-8)+"px";
-      tt.style.top=(e.clientY+14)+"px";
-    });
-    c.addEventListener("mouseleave",()=>tt.style.display="none");
-  });
-}
-
-function avg(key,field){
-  const ys=Object.keys(DB.starts);
-  return ys.reduce((a,y)=>a+DB.starts[y].strategies[key][field],0)/ys.length;
-}
-function buildTiles(){
-  const el=document.getElementById("tiles");
-  el.innerHTML = KEYS.map(k=>{
-    const irr=avg(k,"irr_pct"), mdd=avg(k,"mdd_pct"), mult=avg(k,"multiple");
-    return `<div class="tile">
-      <div class="k"><span class="swatch" style="background:${COLORS[k]}"></span>${NAMES[k]}</div>
-      <div class="v">${irr.toFixed(1)}%</div>
-      <div class="d">平均 IRR · 平均 MDD ${mdd.toFixed(1)}% · 平均倍数 ${mult.toFixed(1)}x</div>
-    </div>`;
-  }).join("");
-}
-
-function buildFilters(){
-  const el=document.getElementById("startFilters");
-  el.innerHTML = Object.keys(DB.starts).map(y=>
-    `<button aria-pressed="false" data-y="${y}">起点 ${y}</button>`).join("");
-  el.addEventListener("click",e=>{
-    const b=e.target.closest("button"); if(!b) return; setYear(b.dataset.y);
-  });
-}
-
-function setYear(y){
-  curYear=y;
-  document.querySelectorAll("#startFilters button").forEach(b=>
-    b.setAttribute("aria-pressed", b.dataset.y===y ? "true":"false"));
-  drawCurves(y);
-  const s=DB.starts[y].strategies;
-  document.getElementById("curveNote").textContent =
-    `起点 ${y}-01 至 ${DB.end}。终值：QQQ ${fmt$(s.qqq.terminal)} · TQQQ ${fmt$(s.tqqq.terminal)} · 三信号 ${fmt$(s.signal.terminal)}（三信号总投入 ${fmt$(s.signal.contributions)}，其余 ${fmt$(s.qqq.contributions)}）`;
+function renderDrill(){
+  if(!document.getElementById("drill").open) return;
+  const i0 = +document.getElementById("drillStart").value;
+  document.getElementById("drillStartLabel").textContent = DB.sim.months[i0].slice(0,7);
+  const r = ndxSim.runSim(DB.sim, i0, PLAN.monthly, PLAN.initial,
+    {kMonths: PLAN.kMonths, lastExtra: PLAN.lastExtra, budget: PLAN.budget});
+  const yrs = (r.wealth.length-1)/12;
+  document.getElementById("drillTiles").innerHTML = [
+    ["期末总财富", fmtFull(r.wealthTerminal), `QQQ 对照：${fmtFull(r.benchWealthTerminal)} · ${yrs.toFixed(1)} 年`],
+    ["XIRR（总财富口径）", isFinite(r.wealthIrr)?pct(r.wealthIrr):"—", `QQQ 对照：${isFinite(r.benchWealthIrr)?pct(r.benchWealthIrr):"—"}`],
+    ["最大回撤（月度）", pct(r.wealthMdd), `QQQ 对照：${pct(r.benchWealthMdd)}`],
+    ["相对 QQQ 终值", (r.wealthTerminal/r.benchWealthTerminal).toFixed(2)+"×", `投入 ${fmtFull(r.contributed)}`],
+  ].map(x=>`<div class="tile"><div class="k">${x[0]}</div><div class="v" style="font-size:22px">${x[1]}</div><div class="d">${x[2]}</div></div>`).join("");
+  drawWealthChart("drillChart", r, DB.sim, i0);
 }
 
 function niceLogTicks(lo,hi){
   const out=[]; let p=Math.pow(10,Math.floor(Math.log10(lo)));
   for(;p<=hi*1.01;p*=10){ [1,2,5].forEach(m=>{ const v=m*p; if(v>=lo*0.99&&v<=hi*1.01) out.push(v); }); }
   return out;
-}
-
-function drawCurves(year){
-  const cont=document.getElementById("curveChart");
-  const data=DB.starts[year].curves;
-  const W=980,H=360,L=64,R=110,T=16,B=34;
-  const all=KEYS.flatMap(k=>data[k].map(p=>p[1])).filter(v=>v>0);
-  const lo=Math.min(...all), hi=Math.max(...all);
-  const months=data.qqq.map(p=>p[0]);
-  const x=i=>L+(W-L-R)*(i/(months.length-1));
-  const y=v=>T+(H-T-B)*(1-(Math.log(v)-Math.log(lo))/(Math.log(hi)-Math.log(lo)));
-  let s=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="组合总值走势，起点${year}">`;
-  niceLogTicks(lo,hi).forEach(v=>{
-    s+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)" stroke-width="1"/>
-        <text x="${L-8}" y="${y(v)+4}" text-anchor="end" font-size="11" fill="var(--ink-mut)">${fmt$(v)}</text>`;
-  });
-  const yearStep=Math.ceil(months.length/12/8);
-  months.forEach((m,i)=>{
-    if(m.endsWith("-01") && (+m.slice(0,4)-+year)%yearStep===0)
-      s+=`<text x="${x(i)}" y="${H-10}" text-anchor="middle" font-size="11" fill="var(--ink-mut)">${m.slice(0,4)}</text>`;
-  });
-  s+=`<line x1="${L}" x2="${W-R}" y1="${H-B}" y2="${H-B}" stroke="var(--axis)" stroke-width="1"/>`;
-  const ends=[];
-  KEYS.forEach(k=>{
-    const pts=data[k].map((p,i)=>`${x(i).toFixed(1)},${y(p[1]).toFixed(1)}`).join(" ");
-    s+=`<polyline points="${pts}" fill="none" stroke="${COLORS[k]}" stroke-width="2" stroke-linejoin="round"/>`;
-    ends.push({k, ly: y(data[k][data[k].length-1][1])+4});
-  });
-  ends.sort((a,b)=>a.ly-b.ly);           // de-overlap end labels (min 15px apart)
-  for(let i=1;i<ends.length;i++) ends[i].ly=Math.max(ends[i].ly, ends[i-1].ly+15);
-  ends.forEach(e=>{
-    s+=`<text x="${W-R+8}" y="${e.ly}" font-size="12" font-weight="600" fill="${COLORS[e.k]}">${NAMES[e.k]}</text>`;
-  });
-  s+=`<line id="xhair" y1="${T}" y2="${H-B}" stroke="var(--axis)" stroke-width="1" opacity="0"/>`;
-  s+=`<rect id="hit" x="${L}" y="${T}" width="${W-L-R}" height="${H-T-B}" fill="transparent"/>`;
-  s+=`</svg>`;
-  cont.innerHTML=s;
-  hookCurveHover(cont, year, months, x, L, W-R);
-}
-
-function hookCurveHover(cont, year, months, x, xmin, xmax){
-  const svg=cont.querySelector("svg"), hair=svg.querySelector("#xhair"),
-        hit=svg.querySelector("#hit"), tt=document.getElementById("tt");
-  const data=DB.starts[year].curves;
-  hit.addEventListener("mousemove",e=>{
-    const pt=svg.createSVGPoint(); pt.x=e.clientX; pt.y=e.clientY;
-    const p=pt.matrixTransform(svg.getScreenCTM().inverse());
-    const i=Math.max(0,Math.min(months.length-1,Math.round((p.x-xmin)/(xmax-xmin)*(months.length-1))));
-    hair.setAttribute("x1",x(i)); hair.setAttribute("x2",x(i)); hair.setAttribute("opacity",".6");
-    tt.style.display="block";
-    tt.innerHTML=`<div style="color:var(--ink-2);margin-bottom:4px">${months[i]}</div>`+
-      KEYS.map(k=>`<div class="row"><span style="color:${COLORS[k]}">${NAMES[k]}</span><b>${fmtFull(data[k][i][1])}</b></div>`).join("");
-    tt.style.left=Math.min(e.clientX+14,innerWidth-tt.offsetWidth-8)+"px";
-    tt.style.top=(e.clientY+14)+"px";
-  });
-  hit.addEventListener("mouseleave",()=>{ hair.setAttribute("opacity","0"); tt.style.display="none"; });
-}
-
-function buildBars(id, field, title, dec){
-  const cont=document.getElementById(id), tt=document.getElementById("tt");
-  const years=Object.keys(DB.starts);
-  const W=980,H=280,L=56,R=16,T=30,B=30;
-  const vals=years.flatMap(y=>KEYS.map(k=>DB.starts[y].strategies[k][field]));
-  const lo=Math.min(0,...vals), hi=Math.max(0,...vals);
-  const y=v=>T+(H-T-B)*(1-(v-lo)/(hi-lo));
-  const groupW=(W-L-R)/years.length, barW=Math.min(34,(groupW-24)/3);
-  let s=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${title}">`;
-  s+=`<text x="${L}" y="16" font-size="12.5" font-weight="600" fill="var(--ink-2)">${title}</text>`;
-  const span=hi-lo, step=span>60?25:span>25?10:5;
-  for(let v=Math.ceil(lo/step)*step; v<=hi; v+=step){
-    s+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)"/>
-        <text x="${L-8}" y="${y(v)+4}" text-anchor="end" font-size="11" fill="var(--ink-mut)">${v}</text>`;
-  }
-  const bars=[];
-  years.forEach((yr,gi)=>{
-    const cx=L+groupW*gi+groupW/2;
-    s+=`<text x="${cx}" y="${H-8}" text-anchor="middle" font-size="11.5" fill="var(--ink-mut)">${yr}</text>`;
-    KEYS.forEach((k,ki)=>{
-      const v=DB.starts[yr].strategies[k][field];
-      const bx=cx+(ki-1)*(barW+2)-barW/2;
-      const y0=y(0), y1=y(v);
-      const top=Math.min(y0,y1), h=Math.max(2,Math.abs(y1-y0));
-      const r=Math.min(4,h/2);
-      const path = v>=0
-        ? `M${bx},${top+h} L${bx},${top+r} Q${bx},${top} ${bx+r},${top} L${bx+barW-r},${top} Q${bx+barW},${top} ${bx+barW},${top+r} L${bx+barW},${top+h} Z`
-        : `M${bx},${top} L${bx},${top+h-r} Q${bx},${top+h} ${bx+r},${top+h} L${bx+barW-r},${top+h} Q${bx+barW},${top+h} ${bx+barW},${top+h-r} L${bx+barW},${top} Z`;
-      s+=`<path d="${path}" fill="${COLORS[k]}" data-i="${bars.length}"/>`;
-      bars.push({yr,k,v});
-    });
-  });
-  s+=`<line x1="${L}" x2="${W-R}" y1="${y(0)}" y2="${y(0)}" stroke="var(--axis)"/>`;
-  s+=`</svg>`;
-  cont.innerHTML=s;
-  cont.querySelectorAll("path[data-i]").forEach(p=>{
-    p.addEventListener("mousemove",e=>{
-      const b=bars[+p.dataset.i];
-      tt.style.display="block";
-      tt.innerHTML=`<div style="color:var(--ink-2)">起点 ${b.yr}</div>
-        <div class="row"><span style="color:${COLORS[b.k]}">${NAMES[b.k]}</span><b>${b.v.toFixed(dec)}%</b></div>`;
-      tt.style.left=Math.min(e.clientX+14,innerWidth-tt.offsetWidth-8)+"px";
-      tt.style.top=(e.clientY+14)+"px";
-    });
-    p.addEventListener("mouseleave",()=>tt.style.display="none");
-  });
-}
-
-function buildMetricsTable(){
-  const tb=document.querySelector("#metricsTable tbody");
-  tb.innerHTML = Object.entries(DB.starts).flatMap(([yr,e])=>
-    KEYS.map(k=>{
-      const s=e.strategies[k];
-      return `<tr><td>${yr}</td>
-        <td><span class="swatch" style="background:${COLORS[k]};width:9px;height:9px;border-radius:2px;display:inline-block;margin-right:6px"></span>${NAMES[k]}</td>
-        <td>${s.irr_pct.toFixed(1)}%</td><td>${s.mdd_pct.toFixed(1)}%</td>
-        <td>${fmt$(s.contributions)}</td><td>${fmt$(s.terminal)}</td>
-        <td>${s.multiple.toFixed(2)}x</td><td>${s.vs_qqq.toFixed(2)}x</td></tr>`;
-    })).join("");
 }
 </script>
 </body>

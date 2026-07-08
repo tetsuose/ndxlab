@@ -61,11 +61,19 @@ def add_rolling_signals(df: pd.DataFrame, smooth: int = 5) -> pd.DataFrame:
 
 def dynamic_convexity(df: pd.DataFrame, mkt: OptionsMarket, start: str, end: str,
                       sleeve: str = "calls", monthly: float | None = None,
-                      initial: float = 0.0) -> Result:
+                      initial: float = 0.0, k_months: int | None = None,
+                      last_extra: float = 0.0) -> Result:
     """sleeve: 'calls' (12M ATM, rolled 6M) or 'tqqq'.
 
     monthly: per-month contribution (default P['monthly']); initial: extra
     lump contributed in the first month (used by the site's $1M simulator).
+    k_months: if set, monthly contributions last only the first k_months
+    decision days (contribution = 0 afterwards, strategy keeps running);
+    last_extra is added to the contribution on decision day k_months - 1.
+    Scope note: this engine tracks the strategy portfolio (QQQ + sleeve +
+    reserve) only. The site's off-strategy cash pool (un-invested budget
+    earning t-bills) is implemented in site/sim.js alone; parity tests
+    align the strategy-portfolio path and check the pool separately.
     """
     days = decision_days(df, start, end)
     dayset = set(days)
@@ -131,7 +139,10 @@ def dynamic_convexity(df: pd.DataFrame, mkt: OptionsMarket, start: str, end: str
             streak = streak + 1 if (n_low == 0 and overheated) else 0
             expensive = (row["cape_pct"] > P["cape_rich"]) and row["near_hi2y"] > 0
             crash = row["crash25"] < P["crash"]
-            m = (P["monthly"] if monthly is None else monthly) + (initial if i == 0 else 0.0)
+            base = P["monthly"] if monthly is None else monthly
+            m = (base if (k_months is None or i < k_months) else 0.0) \
+                + (initial if i == 0 else 0.0) \
+                + (last_extra if (k_months is not None and i == k_months - 1) else 0.0)
             flows.append((d, -m))
 
             if n_low >= 2:
