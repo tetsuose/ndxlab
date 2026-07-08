@@ -56,11 +56,10 @@ a{color:var(--s-qqq)}
 .badge{display:inline-block;font-size:11.5px;padding:1px 7px;border-radius:9px;border:1px solid var(--border);color:var(--ink-2);margin-left:6px}
 .honest{border-left:4px solid var(--s-sig);background:var(--warnbg)}
 .honest li{margin:4px 0}
-details{margin-top:14px}
-details summary{cursor:pointer;font-weight:600;font-size:15px;padding:12px 18px;background:var(--surface-1);
-  border:1px solid var(--border);border-radius:10px;list-style:none}
-details summary::before{content:"▸ ";color:var(--ink-mut)}
-details[open] summary::before{content:"▾ "}
+button.pill{font:inherit;font-size:13px;padding:5px 14px;border-radius:16px;border:1px solid var(--border);
+  background:var(--surface-1);color:var(--ink-2);cursor:pointer}
+.drilltag{background:var(--s-sig);color:#fff;border:none;font-weight:600;vertical-align:2px}
+[hidden]{display:none !important}
 footer{margin-top:48px;color:var(--ink-mut);font-size:12.5px;border-top:1px solid var(--grid);padding-top:16px}
 </style>
 </head>
@@ -83,29 +82,39 @@ footer{margin-top:48px;color:var(--ink-mut);font-size:12.5px;border-top:1px soli
   <h2>本月信号面板</h2>
   <div class="card" id="trackerCard"></div>
 
-  <h2>当前状态</h2>
+  <h2>当前状态 <span class="badge drilltag" hidden>历史演练</span></h2>
+  <div class="card" id="modeCard">
+    <div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap">
+      <label for="startSlider" style="font-size:13px;color:var(--ink-2)">起始月份：<b id="startLabel"></b></label>
+      <button class="pill" id="resetBtn" hidden>回到实盘（2026-07）</button>
+    </div>
+    <input type="range" id="startSlider" min="0" step="1" style="width:100%;margin-top:6px">
+    <p class="note" id="modeNote"></p>
+  </div>
   <div class="tiles" id="statTiles"></div>
   <div class="card">
     <div id="alloc"></div>
     <p class="note" id="statNote"></p>
   </div>
 
-  <h2>总财富曲线（对数轴）</h2>
+  <h2>总财富曲线（对数轴）<span class="badge drilltag" hidden>历史演练</span></h2>
   <div class="card chartbox">
     <div class="legend">
       <span><i style="background:var(--s-sig)"></i>动态凸性 + 场外现金池</span>
       <span><i style="background:var(--s-qqq)"></i>同现金流 QQQ + 场外现金池</span>
     </div>
     <div id="wealthChart"></div>
-    <p class="note">总财富 = 策略组合（QQQ + TQQQ 袖 + 储备仓）+ 场外现金池。对照线为完全相同现金流下无脑买入 QQQ（现金池口径相同）。计划刚起步，历史点还很少——曲线会随每个月的执行自动变长。</p>
+    <p class="note" id="chartNote"></p>
   </div>
 
-  <h2>逐月操作台账</h2>
+  <h2>逐月操作台账 <span class="badge drilltag" hidden>历史演练</span></h2>
   <div class="card" style="overflow-x:auto">
-    <table id="ledger">
-      <thead><tr><th>决策日</th><th>动作</th><th>本月投入</th><th>分支金额</th><th>组合市值</th><th>场外现金池</th><th>总财富</th></tr></thead>
-      <tbody></tbody>
-    </table>
+    <div style="max-height:420px;overflow-y:auto">
+      <table id="ledger">
+        <thead><tr><th>决策日</th><th>动作</th><th>本月投入</th><th>分支金额</th><th>组合市值</th><th>场外现金池</th><th>总财富</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
     <p class="note">每个决策日一行（含正常定投月份），新月份在上。「分支金额」是当月分支实际搬动的钱：大底 = 买入 TQQQ 的总额；小底/正常 = 从储备加投 QQQ 的金额；急跌/过热 = 卖袖回收金额；高估 = 存入储备的金额。上限修剪单独标注。</p>
   </div>
 
@@ -137,29 +146,13 @@ footer{margin-top:48px;color:var(--ink-mut);font-size:12.5px;border-top:1px soli
   <div class="card honest">
     <ul style="padding-left:20px;font-size:14px">
       <li>回测中的超额收益<b>主要由 2008 一次危机兑现</b>——大底检测器 2000-2026 年间只在 2008-11 至 2009-04 触发过，样本本质上 n=1。</li>
+      <li>在<b>本计划口径</b>（61 个月投完 + 现金池计入总财富）下，把同一规格套在 2000/2005/2010/2015/2020 五个历史起点，相对同现金流 QQQ 分别为 <b>1.04× / 3.30× / 1.00× / 0.92× / 0.99×</b>——无危机的窗口略输 QQQ。<b>月供结束后高估分支再无新钱可存、储备会被滴灌耗干</b>（2000 起点到 2008 大底时储备只剩组合的 0.15%），危机来得太晚就接不住：本计划的危机 alpha 窗口大约只有 2026-2033。</li>
       <li>Calmar 优势<b>对回撤阈值敏感</b>：把 -20% 放宽到 -18% 会多抓 2020 年 4 月的底、却拿着 TQQQ 进 2022 年熊市，Calmar 从 0.68 掉到 0.58（低于 QQQ 定投的 0.61）。</li>
       <li><b>退出规则弱于入场规则</b>：多年阴跌中 n ≥ 1 会把「急跌」「过热」两个卖出分支锁死，杠杆袖只能硬扛（2000-2002 形态即如此）。这是框架已知且未解决的设计矛盾。</li>
       <li>本页曲线与最大回撤为<b>月度粒度</b>（每月只有决策日一个数据点），日内与日间的真实回撤更深。</li>
       <li><b>回测非未来。</b>本页是个人研究的公开跟踪，不构成任何投资建议；杠杆 ETF 的回撤是真实代价。</li>
     </ul>
   </div>
-
-  <details id="drill">
-    <summary>历史演练（不是实盘跟踪）：同一计划规格套在历史任意起点</summary>
-    <div class="card">
-      <p class="note" style="margin-top:0">下面把<b>完全相同的规格</b>（首月 $200k + $13,300 × 60 个月 + 场外现金池吃国债利息）套在历史上任选的起点，看这套计划在过去会怎么走。<b>这是演练，不是实盘记录</b>；起点可选说明结果对入场时机敏感。</p>
-      <div style="margin-top:10px">
-        <label for="drillStart" style="font-size:13px;color:var(--ink-2)">起始月份：<b id="drillStartLabel"></b></label>
-        <input type="range" id="drillStart" min="0" value="0" step="1" style="width:100%">
-      </div>
-      <div class="tiles" id="drillTiles" style="margin-top:16px"></div>
-      <div class="legend" style="margin-top:14px">
-        <span><i style="background:var(--s-sig)"></i>动态凸性 + 现金池</span>
-        <span><i style="background:var(--s-qqq)"></i>同现金流 QQQ + 现金池</span>
-      </div>
-      <div class="chartbox"><div id="drillChart"></div></div>
-    </div>
-  </details>
 
   <footer>
     数据源：Yahoo Finance（分红调整价）· CBOE VIX · FRED DGS3MO · multpl.com CAPE（Shiller 口径，标普 500 代理而非纳指自身估值）。
@@ -193,35 +186,63 @@ const ACT = {
   CRASH:"急跌：卖出杠杆袖一半 → 储备", EXPENSIVE:"高估：本月投入 → 储备",
   OVERHEAT:"过热：杠杆袖减仓 1/12 → 储备", NORMAL:"正常定投：买 QQQ + 储备滴灌",
 };
-let DB;
+let DB, PLAN_I0;
 
 fetch("data.json").then(r=>r.json()).then(d=>{ DB=d; init(); });
 
 function init(){
   document.getElementById("asOf").textContent = DB.tracker.as_of;
-  const i0 = DB.sim.months.indexOf(PLAN.start);
-  if(i0 < 0){
+  PLAN_I0 = DB.sim.months.indexOf(PLAN.start);
+  if(PLAN_I0 < 0){
     document.getElementById("planCard").insertAdjacentHTML("beforeend",
       `<p class="fail">数据缺少起始决策日 ${PLAN.start}，无法渲染实盘状态。</p>`);
     return;
   }
-  const r = ndxSim.runSim(DB.sim, i0, PLAN.monthly, PLAN.initial,
-    {kMonths: PLAN.kMonths, lastExtra: PLAN.lastExtra, budget: PLAN.budget});
-  buildPlanBar(r);
   buildTracker();
-  buildStats(r, i0);
-  drawWealthChart("wealthChart", r, DB.sim, i0);
-  buildLedger(r);
-  buildDrill();
+  const sl = document.getElementById("startSlider");
+  sl.max = PLAN_I0; sl.value = PLAN_I0;
+  sl.addEventListener("input", ()=>render(+sl.value));
+  document.getElementById("resetBtn").addEventListener("click", ()=>{
+    sl.value = PLAN_I0; render(PLAN_I0);
+  });
+  render(PLAN_I0);
 }
 
-function buildPlanBar(r){
+// One renderer for both modes: slider at the actual plan start (2026-07)
+// = live tracking; slider at any earlier month = historical drill of the
+// exact same plan spec. No duplicated sections.
+function render(i0){
+  const live = i0 === PLAN_I0;
+  const r = ndxSim.runSim(DB.sim, i0, PLAN.monthly, PLAN.initial,
+    {kMonths: PLAN.kMonths, lastExtra: PLAN.lastExtra, budget: PLAN.budget});
+
+  document.getElementById("startLabel").textContent =
+    DB.sim.months[i0].slice(0,7) + (live ? "（实盘起点）" : "（历史演练）");
+  document.querySelectorAll(".drilltag").forEach(x=>x.hidden = live);
+  document.getElementById("resetBtn").hidden = live;
+  document.getElementById("modeCard").classList.toggle("honest", !live);
+  document.getElementById("modeNote").innerHTML = live
+    ? "当前为<b>实盘跟踪</b>。往左拖动滑块可把同一计划规格套到历史任意起点做演练——演练是推演，不是实盘记录。"
+    : `⚠️ <b>历史演练模式，不是实盘记录</b>：以下全部数字是同一计划规格（首月 $200k + $13,300 × 60 个月 + 场外现金池）从 ${DB.sim.months[i0].slice(0,7)} 起的推演。实盘起点为 2026-07-01，点右上按钮返回。`;
+  document.getElementById("chartNote").textContent =
+    "总财富 = 策略组合（QQQ + TQQQ 袖 + 储备仓）+ 场外现金池。对照线为完全相同现金流下无脑买入 QQQ（现金池口径相同）。" +
+    (live ? "计划刚起步，历史点还很少——曲线会随每个月的执行自动变长。"
+          : "演练窗口从所选起点跑到最新数据日。");
+
+  buildPlanBar(r, live);
+  buildStats(r, i0, live);
+  drawWealthChart("wealthChart", r, DB.sim, i0);
+  buildLedger(r);
+}
+
+function buildPlanBar(r, live){
   const invested = r.contributed, pending = Math.max(0, PLAN.budget - invested);
   const monthsDone = Math.min(r.ledger.length, PLAN.kMonths);
   document.getElementById("planBar").innerHTML =
     `<div style="width:${(invested/PLAN.budget*100).toFixed(2)}%;background:var(--s-sig)" title="已投入"></div>
      <div style="flex:1;background:var(--grid)" title="待投入"></div>`;
   document.getElementById("planBarNote").textContent =
+    (live ? "" : "（演练口径）") +
     `已投入 ${fmtFull(invested)}（${(invested/PLAN.budget*100).toFixed(1)}%） · `+
     `待投入 ${fmtFull(pending)} · 投入月进度 ${monthsDone} / ${PLAN.kMonths}`;
 }
@@ -251,16 +272,18 @@ function buildTracker(){
     <div style="margin-top:8px;font-size:14px"><b>本月动作：</b>${action}</div>`;
 }
 
-function buildStats(r, i0){
+function buildStats(r, i0, live){
   const W = r.wealthTerminal, Wq = r.benchWealthTerminal;
   const gain = W - PLAN.budget, gainQ = Wq - PLAN.budget;
   const irr = isFinite(r.wealthIrr) ? pct(r.wealthIrr) : "—";
   const irrQ = isFinite(r.benchWealthIrr) ? pct(r.benchWealthIrr) : "—";
+  const yrs = (r.wealth.length-1)/12;
   document.getElementById("statTiles").innerHTML = [
-    ["总财富", fmtFull(W), `同现金流 QQQ 对照：${fmtFull(Wq)}`],
+    [live ? "总财富" : "期末总财富（演练）", fmtFull(W), `同现金流 QQQ 对照：${fmtFull(Wq)}`],
     ["累计收益（总财富 − 总预算）", fmtSign(gain)+`（${pct(gain/PLAN.budget,2)}）`, `QQQ 对照：${fmtSign(gainQ)}`],
-    ["XIRR（总财富口径）", irr, irr==="—" ? "窗口不足一个月，暂无年化" : `QQQ 对照：${irrQ}（窗口不足一年时年化意义有限）`],
+    ["XIRR（总财富口径）", irr, irr==="—" ? "窗口不足一个月，暂无年化" : `QQQ 对照：${irrQ}${yrs<1?"（窗口不足一年，年化意义有限）":`（${yrs.toFixed(1)} 年窗口）`}`],
     ["最大回撤（月度）", pct(r.wealthMdd), `QQQ 对照：${pct(r.benchWealthMdd)}`],
+    ["相对 QQQ 终值", (W/Wq).toFixed(2)+"×", `同现金流对照，总财富口径`],
   ].map(x=>`<div class="tile"><div class="k">${x[0]}</div><div class="v">${x[1]}</div><div class="d">${x[2]}</div></div>`).join("");
 
   const a = r.alloc, pool = r.pool[r.pool.length-1];
@@ -276,7 +299,7 @@ function buildStats(r, i0){
   document.getElementById("statNote").textContent =
     `口径：数值按最近决策日（${DB.sim.months[DB.sim.months.length-1]}）收盘价计算；`+
     `总财富 = 策略组合（QQQ + TQQQ + 储备）+ 场外现金池；`+
-    `XIRR 按「$1,000,000 于 ${PLAN.start} 一次性进入体系（含现金池）」的资金加权口径计算。`;
+    `XIRR 按「$1,000,000 于 ${DB.sim.months[i0]} 一次性进入体系（含现金池）」的资金加权口径计算。`;
 }
 
 function buildLedger(r){
@@ -350,30 +373,6 @@ function drawWealthChart(contId, r, sim, i0){
     tt.style.top=(e.clientY+14)+"px";
   });
   hit.addEventListener("mouseleave",()=>{ hair.setAttribute("opacity","0"); tt.style.display="none"; });
-}
-
-function buildDrill(){
-  const sl = document.getElementById("drillStart");
-  sl.max = Math.max(0, DB.sim.months.length - 13);
-  sl.addEventListener("input", renderDrill);
-  document.getElementById("drill").addEventListener("toggle", renderDrill);
-  renderDrill();
-}
-
-function renderDrill(){
-  if(!document.getElementById("drill").open) return;
-  const i0 = +document.getElementById("drillStart").value;
-  document.getElementById("drillStartLabel").textContent = DB.sim.months[i0].slice(0,7);
-  const r = ndxSim.runSim(DB.sim, i0, PLAN.monthly, PLAN.initial,
-    {kMonths: PLAN.kMonths, lastExtra: PLAN.lastExtra, budget: PLAN.budget});
-  const yrs = (r.wealth.length-1)/12;
-  document.getElementById("drillTiles").innerHTML = [
-    ["期末总财富", fmtFull(r.wealthTerminal), `QQQ 对照：${fmtFull(r.benchWealthTerminal)} · ${yrs.toFixed(1)} 年`],
-    ["XIRR（总财富口径）", isFinite(r.wealthIrr)?pct(r.wealthIrr):"—", `QQQ 对照：${isFinite(r.benchWealthIrr)?pct(r.benchWealthIrr):"—"}`],
-    ["最大回撤（月度）", pct(r.wealthMdd), `QQQ 对照：${pct(r.benchWealthMdd)}`],
-    ["相对 QQQ 终值", (r.wealthTerminal/r.benchWealthTerminal).toFixed(2)+"×", `投入 ${fmtFull(r.contributed)}`],
-  ].map(x=>`<div class="tile"><div class="k">${x[0]}</div><div class="v" style="font-size:22px">${x[1]}</div><div class="d">${x[2]}</div></div>`).join("");
-  drawWealthChart("drillChart", r, DB.sim, i0);
 }
 
 function niceLogTicks(lo,hi){
