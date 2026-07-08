@@ -67,7 +67,8 @@ footer{margin-top:48px;color:var(--ink-mut);font-size:12.5px;border-top:1px soli
 <div class="wrap">
   <h1>「动态凸性」$1M 投资计划 · 实盘跟踪</h1>
   <p class="sub">按固定规则每月第一个交易日机械执行一次 · 每交易日自动更新 · 数据截至 <span id="asOf"></span> ·
-    策略如何选出：<a href="research.html">研究档案</a></p>
+    策略如何选出：<a href="research.html">研究档案</a><br>
+    页面默认展示同一计划规格的<b>全历史推演</b>（含逐月台账）；把滑块拖到最右端（2026-07 实际起点）即实盘记录。</p>
 
   <h2>计划</h2>
   <div class="card" id="planCard">
@@ -82,11 +83,11 @@ footer{margin-top:48px;color:var(--ink-mut);font-size:12.5px;border-top:1px soli
   <h2>本月信号面板</h2>
   <div class="card" id="trackerCard"></div>
 
-  <h2>当前状态 <span class="badge drilltag" hidden>历史演练</span></h2>
+  <h2>当前状态 <span class="badge drilltag" hidden>历史推演</span></h2>
   <div class="card" id="modeCard">
     <div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap">
       <label for="startSlider" style="font-size:13px;color:var(--ink-2)">起始月份：<b id="startLabel"></b></label>
-      <button class="pill" id="resetBtn" hidden>回到实盘（2026-07）</button>
+      <button class="pill" id="jumpBtn"></button>
     </div>
     <input type="range" id="startSlider" min="0" step="1" style="width:100%;margin-top:6px">
     <p class="note" id="modeNote"></p>
@@ -97,7 +98,7 @@ footer{margin-top:48px;color:var(--ink-mut);font-size:12.5px;border-top:1px soli
     <p class="note" id="statNote"></p>
   </div>
 
-  <h2>总财富曲线（对数轴）<span class="badge drilltag" hidden>历史演练</span></h2>
+  <h2>总财富曲线（对数轴）<span class="badge drilltag" hidden>历史推演</span></h2>
   <div class="card chartbox">
     <div class="legend">
       <span><i style="background:var(--s-sig)"></i>动态凸性 + 场外现金池</span>
@@ -107,7 +108,7 @@ footer{margin-top:48px;color:var(--ink-mut);font-size:12.5px;border-top:1px soli
     <p class="note" id="chartNote"></p>
   </div>
 
-  <h2>逐月操作台账 <span class="badge drilltag" hidden>历史演练</span></h2>
+  <h2>逐月操作台账 <span class="badge drilltag" hidden>历史推演</span></h2>
   <div class="card" style="overflow-x:auto">
     <div style="max-height:420px;overflow-y:auto">
       <table id="ledger">
@@ -199,50 +200,53 @@ function init(){
     return;
   }
   buildTracker();
+  // the plan card's progress bar always reflects the REAL plan, slider-independent
+  buildPlanBar(ndxSim.runSim(DB.sim, PLAN_I0, PLAN.monthly, PLAN.initial,
+    {kMonths: PLAN.kMonths, lastExtra: PLAN.lastExtra, budget: PLAN.budget}));
   const sl = document.getElementById("startSlider");
-  sl.max = PLAN_I0; sl.value = PLAN_I0;
+  sl.max = PLAN_I0; sl.value = 0;
   sl.addEventListener("input", ()=>render(+sl.value));
-  document.getElementById("resetBtn").addEventListener("click", ()=>{
-    sl.value = PLAN_I0; render(PLAN_I0);
+  document.getElementById("jumpBtn").addEventListener("click", ()=>{
+    const to = +sl.value === PLAN_I0 ? 0 : PLAN_I0;
+    sl.value = to; render(to);
   });
-  render(PLAN_I0);
+  render(0);
 }
 
-// One renderer for both modes: slider at the actual plan start (2026-07)
-// = live tracking; slider at any earlier month = historical drill of the
-// exact same plan spec. No duplicated sections.
+// One renderer for both views: the default is the full-history run of the
+// plan spec (slider at 2000-01); dragging the slider to the actual plan
+// start (2026-07, right end) shows the live tracking. Same sections, no
+// duplication.
 function render(i0){
   const live = i0 === PLAN_I0;
   const r = ndxSim.runSim(DB.sim, i0, PLAN.monthly, PLAN.initial,
     {kMonths: PLAN.kMonths, lastExtra: PLAN.lastExtra, budget: PLAN.budget});
 
   document.getElementById("startLabel").textContent =
-    DB.sim.months[i0].slice(0,7) + (live ? "（实盘起点）" : "（历史演练）");
+    DB.sim.months[i0].slice(0,7) + (live ? "（实盘起点）" : "（历史推演）");
   document.querySelectorAll(".drilltag").forEach(x=>x.hidden = live);
-  document.getElementById("resetBtn").hidden = live;
-  document.getElementById("modeCard").classList.toggle("honest", !live);
+  document.getElementById("jumpBtn").textContent =
+    live ? "回到全历史（2000-01）" : "跳到实盘（2026-07）";
   document.getElementById("modeNote").innerHTML = live
-    ? "当前为<b>实盘跟踪</b>。往左拖动滑块可把同一计划规格套到历史任意起点做演练——演练是推演，不是实盘记录。"
-    : `⚠️ <b>历史演练模式，不是实盘记录</b>：以下全部数字是同一计划规格（首月 $200k + $13,300 × 60 个月 + 场外现金池）从 ${DB.sim.months[i0].slice(0,7)} 起的推演。实盘起点为 2026-07-01，点右上按钮返回。`;
+    ? "当前为<b>实盘跟踪</b>（起点 2026-07-01，计划刚起步）。往左拖动滑块可回看同一规格在历史任意起点的推演。"
+    : `以下为同一计划规格（首月 $200k + $13,300 × 60 个月 + 场外现金池）从 ${DB.sim.months[i0].slice(0,7)} 起的<b>历史推演，不是实盘记录</b>。实盘从 2026-07-01 开始——滑块拖到最右端（或点右上按钮）查看。`;
   document.getElementById("chartNote").textContent =
     "总财富 = 策略组合（QQQ + TQQQ 袖 + 储备仓）+ 场外现金池。对照线为完全相同现金流下无脑买入 QQQ（现金池口径相同）。" +
     (live ? "计划刚起步，历史点还很少——曲线会随每个月的执行自动变长。"
-          : "演练窗口从所选起点跑到最新数据日。");
+          : "推演窗口从所选起点跑到最新数据日。");
 
-  buildPlanBar(r, live);
   buildStats(r, i0, live);
   drawWealthChart("wealthChart", r, DB.sim, i0);
   buildLedger(r);
 }
 
-function buildPlanBar(r, live){
+function buildPlanBar(r){
   const invested = r.contributed, pending = Math.max(0, PLAN.budget - invested);
   const monthsDone = Math.min(r.ledger.length, PLAN.kMonths);
   document.getElementById("planBar").innerHTML =
     `<div style="width:${(invested/PLAN.budget*100).toFixed(2)}%;background:var(--s-sig)" title="已投入"></div>
      <div style="flex:1;background:var(--grid)" title="待投入"></div>`;
   document.getElementById("planBarNote").textContent =
-    (live ? "" : "（演练口径）") +
     `已投入 ${fmtFull(invested)}（${(invested/PLAN.budget*100).toFixed(1)}%） · `+
     `待投入 ${fmtFull(pending)} · 投入月进度 ${monthsDone} / ${PLAN.kMonths}`;
 }
@@ -279,7 +283,7 @@ function buildStats(r, i0, live){
   const irrQ = isFinite(r.benchWealthIrr) ? pct(r.benchWealthIrr) : "—";
   const yrs = (r.wealth.length-1)/12;
   document.getElementById("statTiles").innerHTML = [
-    [live ? "总财富" : "期末总财富（演练）", fmtFull(W), `同现金流 QQQ 对照：${fmtFull(Wq)}`],
+    [live ? "总财富" : "期末总财富（推演）", fmtFull(W), `同现金流 QQQ 对照：${fmtFull(Wq)}`],
     ["累计收益（总财富 − 总预算）", fmtSign(gain)+`（${pct(gain/PLAN.budget,2)}）`, `QQQ 对照：${fmtSign(gainQ)}`],
     ["XIRR（总财富口径）", irr, irr==="—" ? "窗口不足一个月，暂无年化" : `QQQ 对照：${irrQ}${yrs<1?"（窗口不足一年，年化意义有限）":`（${yrs.toFixed(1)} 年窗口）`}`],
     ["最大回撤（月度）", pct(r.wealthMdd), `QQQ 对照：${pct(r.benchWealthMdd)}`],
