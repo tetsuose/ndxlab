@@ -141,7 +141,7 @@ footer{margin-top:48px;color:var(--ink-mut);font-size:12.5px;border-top:1px soli
       </tbody>
     </table>
     <div style="margin-top:12px;font-size:14px"><b>两个硬上限：</b>储备仓 ≤ 组合的 <b>30%</b>（超出部分强制买 QQQ）；TQQQ 杠杆袖 ≤ 组合的 <b>40%</b>（每 6 个月检查一次，超出削到上限、换成 QQQ）。</div>
-    <p class="note">完整设计依据、五起点回测与稳健性检验见 <a href="research.html">研究档案</a> 及仓库 docs/combined.md。</p>
+    <p class="note">完整设计依据、五起点回测与稳健性检验见 <a href="research.html">研究档案</a>。</p>
   </div>
 
   <h2>必须一起说的实话</h2>
@@ -160,10 +160,9 @@ footer{margin-top:48px;color:var(--ink-mut);font-size:12.5px;border-top:1px soli
     数据源：Yahoo Finance（分红调整价）· CBOE VIX · FRED DGS3MO · multpl.com CAPE（Shiller 口径，标普 500 代理而非纳指自身估值）。
     2010-02 之前 TQQQ 为合成序列（3×NDX 日收益 − 利率拖累，与真实 TQQQ 重叠段校准）。
     信号于每月首个交易日以前一收盘为止的数据计算，无前视。
-    浏览器端状态机与 Python 回测引擎逐月交叉验证（backtest/test_sim_parity.py，相对误差 &lt; 2e-3）。<br><br>
+    浏览器端状态机与 Python 回测引擎逐月交叉验证（相对误差 &lt; 2e-3）。<br><br>
     <b>本页不构成任何投资建议。</b>
     · <a href="research.html">研究档案：复现审计 / 期权矩阵 / 策略对比</a>
-    · <a href="https://github.com/tetsuose/ndxlab" rel="noopener">GitHub: tetsuose/ndxlab</a>
   </footer>
 </div>
 

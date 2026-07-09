@@ -70,7 +70,6 @@ footer{margin-top:48px;color:var(--ink-mut);font-size:12.5px;border-top:1px soli
     —— 平均 IRR 34.0%、平均回撤 -52%、终值 119.4 倍 —— 按公布规则<b class="fail">无法复现</b>。
     字面规则得到的平均 IRR 为 <b>18.7%</b>；即使采用对原文最有利的规则变体也只有 25.3%。
     原文 2000/2005 起点的「33 倍」「29 倍」只有在<b>不把大底时 2×/3× 的额外投入计入本金</b>时才能对上。
-    详见 <a href="https://github.com/tetsuose/ndxlab" rel="noopener">代码仓库</a> 的 docs/reproduction.md。
   </div>
 
   <h2>三种策略 · 五起点平均（2000/2005/2010/2015/2020）</h2>
@@ -120,7 +119,6 @@ footer{margin-top:48px;color:var(--ink-mut);font-size:12.5px;border-top:1px soli
   <div class="card">
     <b>方法：</b>无免费历史期权链，用 Black-Scholes + ^VXN 隐波 + 偏斜 + 均值回归期限结构合成价格，
     并用 <b>CBOE 真实 BXN 备兑指数校准</b>（合成 8.82% vs 真实 8.84% CAGR，2009-2026）。买入付 103%、卖出收 97% 模拟价差。
-    详见仓库 docs/options.md。
   </div>
   <div class="legend" style="margin-top:14px">
     <span><i style="background:var(--s-qqq);height:10px;width:10px;border-radius:5px"></i>基线（无期权）</span>
@@ -152,7 +150,7 @@ footer{margin-top:48px;color:var(--ink-mut);font-size:12.5px;border-top:1px soli
   <div class="card">
     <b>设计：</b>修复版三信号（CAPE 滚动 30 年分位 + 滚动 2 年高点回撤 + VIX）驱动的动态仓位——
     大底把内部储备仓全部打进 TQQQ 杠杆袖（上限 40%），高估期存钱（储备上限 30%），过热缓慢减仓。
-    每月固定投 $10k，无额外注资，参数事先定死、零搜索。详见仓库 docs/combined.md。
+    每月固定投 $10k，无额外注资，参数事先定死、零搜索。
   </div>
   <div class="card" style="overflow-x:auto">
     <table id="combTable">
@@ -214,7 +212,6 @@ footer{margin-top:48px;color:var(--ink-mut);font-size:12.5px;border-top:1px soli
     信号于每月首个交易日以前一收盘为止的数据计算，无前视。<br><br>
     本页面为量化研究复现，<b>不构成任何投资建议</b>。杠杆 ETF 的回撤是真实代价。
     · <a href="./">主页：动态凸性 $1M 计划实盘跟踪</a>
-    · <a href="https://github.com/tetsuose/ndxlab" rel="noopener">GitHub: tetsuose/ndxlab</a>
   </footer>
 </div>
 
