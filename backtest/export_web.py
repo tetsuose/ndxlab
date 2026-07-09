@@ -131,6 +131,7 @@ def add_sim_and_tracker(out: dict) -> None:
         "months": [d.strftime("%Y-%m-%d") for d in days],
         "qqq": [round(float(v), 4) for v in rows["qqq"]],
         "tqqq": [round(float(v), 6) for v in rows["tqqq"]],
+        "ndx": [round(float(v), 2) for v in rows["ndx"]],
         "res_factor": [round(v, 8) for v in res_factor],
         "n_low": n_low.astype(int).tolist(),
         "crash": (rows["crash25"] < P["crash"]).astype(int).tolist(),

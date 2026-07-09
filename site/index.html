@@ -83,29 +83,30 @@ footer{margin-top:48px;color:var(--ink-mut);font-size:12.5px;border-top:1px soli
   <h2>本月信号面板</h2>
   <div class="card" id="trackerCard"></div>
 
-  <h2>当前状态 <span class="badge drilltag" hidden>历史推演</span></h2>
-  <div class="card" id="modeCard">
-    <div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap">
-      <label for="startSlider" style="font-size:13px;color:var(--ink-2)">起始月份：<b id="startLabel"></b></label>
-      <button class="pill" id="jumpBtn"></button>
-    </div>
-    <input type="range" id="startSlider" min="0" step="1" style="width:100%;margin-top:6px">
-    <p class="note" id="modeNote"></p>
-  </div>
-  <div class="tiles" id="statTiles"></div>
-  <div class="card">
-    <div id="alloc"></div>
-    <p class="note" id="statNote"></p>
-  </div>
-
   <h2>总财富曲线（对数轴）<span class="badge drilltag" hidden>历史推演</span></h2>
   <div class="card chartbox">
     <div class="legend">
       <span><i style="background:var(--s-sig)"></i>动态凸性 + 场外现金池</span>
       <span><i style="background:var(--s-qqq)"></i>同现金流 QQQ + 场外现金池</span>
+      <span><i style="background:repeating-linear-gradient(90deg,var(--ink-mut) 0 4px,transparent 4px 7px)"></i>纳指 NDX（$1M 一次性持有，不含分红）</span>
     </div>
     <div id="wealthChart"></div>
+    <div id="modeCard" style="margin-top:12px;border-top:1px solid var(--grid);padding-top:12px">
+      <div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap">
+        <label for="startSlider" style="font-size:13px;color:var(--ink-2)">起始月份：<b id="startLabel"></b></label>
+        <button class="pill" id="jumpBtn"></button>
+      </div>
+      <input type="range" id="startSlider" min="0" step="1" style="width:100%;margin-top:6px">
+      <p class="note" id="modeNote"></p>
+    </div>
     <p class="note" id="chartNote"></p>
+  </div>
+
+  <h2>当前状态 <span class="badge drilltag" hidden>历史推演</span></h2>
+  <div class="tiles" id="statTiles"></div>
+  <div class="card">
+    <div id="alloc"></div>
+    <p class="note" id="statNote"></p>
   </div>
 
   <h2>逐月操作台账 <span class="badge drilltag" hidden>历史推演</span></h2>
@@ -232,6 +233,7 @@ function render(i0){
     : `以下为同一计划规格（首月 $200k + $13,300 × 60 个月 + 场外现金池）从 ${DB.sim.months[i0].slice(0,7)} 起的<b>历史推演，不是实盘记录</b>。实盘从 2026-07-01 开始——滑块拖到最右端（或点右上按钮）查看。`;
   document.getElementById("chartNote").textContent =
     "总财富 = 策略组合（QQQ + TQQQ 袖 + 储备仓）+ 场外现金池。对照线为完全相同现金流下无脑买入 QQQ（现金池口径相同）。" +
+    "纳指虚线为 $1M 于起点一次性持有价格指数（不含分红、无月供现金流），仅作市场形状参照，口径与前两条不同。" +
     (live ? "计划刚起步，历史点还很少——曲线会随每个月的执行自动变长。"
           : "推演窗口从所选起点跑到最新数据日。");
 
@@ -324,7 +326,10 @@ function drawWealthChart(contId, r, sim, i0){
   const cont=document.getElementById(contId), tt=document.getElementById("tt");
   const n = r.wealth.length;
   const W=980,H=340,L=72,R=150,T=16,B=34;
-  const all = r.wealth.concat(r.benchWealth).filter(v=>v>0);
+  // NDX reference: $1M held from the window start (price index, no dividends,
+  // no contribution schedule) — market-shape comparison, not same-cashflow
+  const ndxLine = sim.ndx ? r.wealth.map((_,i)=> r.wealth[0]*sim.ndx[i0+i]/sim.ndx[i0]) : null;
+  const all = r.wealth.concat(r.benchWealth, ndxLine||[]).filter(v=>v>0);
   const lo=Math.min(...all), hi=Math.max(...all);
   const x=i=>L+(W-L-R)*(n<2?0.5:i/(n-1));
   const y=v=>T+(H-T-B)*(1-(Math.log(v)-Math.log(lo))/(Math.log(hi)-Math.log(lo)||1));
@@ -347,11 +352,12 @@ function drawWealthChart(contId, r, sim, i0){
     }
   }
   s+=`<line x1="${L}" x2="${W-R}" y1="${H-B}" y2="${H-B}" stroke="var(--axis)"/>`;
-  const series=[["动态凸性",r.wealth,"var(--s-sig)"],["同现金流 QQQ",r.benchWealth,"var(--s-qqq)"]];
+  const series=[["动态凸性",r.wealth,"var(--s-sig)",""],["同现金流 QQQ",r.benchWealth,"var(--s-qqq)",""]];
+  if(ndxLine) series.push(["纳指 NDX",ndxLine,"var(--ink-mut)","5 4"]);
   const ends=[];
-  series.forEach(([label,vals,color])=>{
+  series.forEach(([label,vals,color,dash])=>{
     const pts=vals.map((v,i)=>`${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(" ");
-    s+=`<polyline points="${pts}" fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round"/>`;
+    s+=`<polyline points="${pts}" fill="none" stroke="${color}" stroke-width="${dash?1.5:2}"${dash?` stroke-dasharray="${dash}"`:""} stroke-linejoin="round"/>`;
     if(n<=24) vals.forEach((v,i)=>{ s+=`<circle cx="${x(i)}" cy="${y(v)}" r="3.5" fill="${color}"/>`; });
     ends.push({label,color,ly:y(vals[vals.length-1])+4});
   });
@@ -371,8 +377,9 @@ function drawWealthChart(contId, r, sim, i0){
     tt.style.display="block";
     tt.innerHTML=`<div style="color:var(--ink-2);margin-bottom:4px">${sim.months[i0+i]}</div>
       <div class="row"><span style="color:var(--s-sig)">动态凸性</span><b>${fmtFull(r.wealth[i])}</b></div>
-      <div class="row"><span style="color:var(--s-qqq)">QQQ</span><b>${fmtFull(r.benchWealth[i])}</b></div>
-      <div class="row"><span>其中现金池</span><b>${fmtFull(r.pool[i])}</b></div>`;
+      <div class="row"><span style="color:var(--s-qqq)">QQQ</span><b>${fmtFull(r.benchWealth[i])}</b></div>`+
+      (ndxLine?`<div class="row"><span style="color:var(--ink-mut)">纳指 NDX</span><b>${fmtFull(ndxLine[i])}</b></div>`:"")+
+      `<div class="row"><span>其中现金池</span><b>${fmtFull(r.pool[i])}</b></div>`;
     tt.style.left=Math.min(e.clientX+14,innerWidth-tt.offsetWidth-8)+"px";
     tt.style.top=(e.clientY+14)+"px";
   });
