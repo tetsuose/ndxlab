@@ -1,217 +1,337 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ndxlab — 研究档案：纳指定投策略回测</title>
+<title>ndxlab — Research archive: Nasdaq DCA, audited</title>
+<meta name="description" content="Independent reproduction and audit of Nasdaq DCA strategies: QQQ vs TQQQ vs signal-driven allocation, 16 option overlays, and how the final strategy was chosen.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>📈</text></svg>">
 <style>
 :root{
-  --surface-1:#fcfcfb; --page:#f9f9f7;
-  --ink-1:#0b0b0b; --ink-2:#52514e; --ink-mut:#898781;
-  --grid:#e1e0d9; --axis:#c3c2b7; --border:rgba(11,11,11,.10);
-  --s-qqq:#2a78d6; --s-tqqq:#1baf7a; --s-sig:#eda100; --s-lev:#008300;
-  --bad:#d03b3b; --good:#006300;
+  --page:#FAF9F5; --surface-1:#FFFFFF; --surface-2:#F0EEE6;
+  --ink-1:#141413; --ink-2:#5E5D59; --ink-mut:#8F8D86;
+  --grid:#E8E6DC; --axis:#CFCDC3; --border:rgba(20,20,19,.12);
+  --acc:#D97757; --acc-deep:#C15F3C; --acc-soft:rgba(217,119,87,.10);
+  --s-qqq:#4C7CB8; --s-tqqq:#5E8D66; --s-sig:#D97757; --s-lev:#B78448;
+  --bad:#C13E3E; --good:#3E7B3E;
+  --shadow:0 1px 2px rgba(20,20,19,.04), 0 8px 24px rgba(20,20,19,.05);
 }
 @media (prefers-color-scheme: dark){
   :root{
-    --surface-1:#1a1a19; --page:#0d0d0d;
-    --ink-1:#ffffff; --ink-2:#c3c2b7; --ink-mut:#898781;
-    --grid:#2c2c2a; --axis:#383835; --border:rgba(255,255,255,.10);
-    --s-qqq:#3987e5; --s-tqqq:#199e70; --s-sig:#c98500; --s-lev:#008300;
-    --bad:#e66767; --good:#0ca30c;
+    --page:#262624; --surface-1:#30302E; --surface-2:#3A3936;
+    --ink-1:#EDEBE2; --ink-2:#B8B5AA; --ink-mut:#8F8D84;
+    --grid:#3A3936; --axis:#4C4B46; --border:rgba(237,235,226,.12);
+    --acc:#D97757; --acc-deep:#E08D6F; --acc-soft:rgba(217,119,87,.14);
+    --s-qqq:#7BA6DC; --s-tqqq:#7FB287; --s-sig:#E08D6F; --s-lev:#D4A27F;
+    --bad:#E0705F; --good:#7FB287;
+    --shadow:0 1px 2px rgba(0,0,0,.2), 0 8px 24px rgba(0,0,0,.25);
   }
 }
 *{box-sizing:border-box;margin:0;padding:0}
-body{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--page);color:var(--ink-1);line-height:1.55}
-.wrap{max-width:1080px;margin:0 auto;padding:32px 20px 64px}
-h1{font-size:26px;margin-bottom:4px}
-h2{font-size:19px;margin:40px 0 6px}
+html{scroll-behavior:smooth}
+body{font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+  background:var(--page);color:var(--ink-1);line-height:1.6;
+  -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+h1,h2,.brand{font-family:ui-serif,Georgia,"Times New Roman",serif;font-weight:600;letter-spacing:-.01em}
+.wrap{max-width:1080px;margin:0 auto;padding:0 20px 72px}
+
+.top{position:sticky;top:0;z-index:20;border-bottom:1px solid var(--border);
+  background:color-mix(in srgb, var(--page) 84%, transparent);
+  backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+.topin{max-width:1080px;margin:0 auto;padding:12px 20px;display:flex;align-items:baseline;gap:24px}
+.brand{font-size:19px;color:var(--ink-1);text-decoration:none}
+.brand em{font-style:normal;color:var(--acc)}
+.top nav{margin-left:auto;display:flex;gap:18px;flex-wrap:wrap}
+.top nav a{font-size:13.5px;color:var(--ink-2);text-decoration:none;transition:color .2s}
+.top nav a:hover{color:var(--acc-deep)}
+
+.hero{padding:56px 0 8px}
+.hero .eyebrow{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--acc-deep);font-weight:600}
+.hero h1{font-size:clamp(28px,4.6vw,42px);line-height:1.15;margin:10px 0 12px;max-width:20ch}
+.hero .sub{color:var(--ink-2);font-size:15.5px;max-width:64ch}
+.hero>*{animation:rise .7s cubic-bezier(.2,.7,.3,1) backwards}
+.hero>*:nth-child(2){animation-delay:.07s}
+.hero>*:nth-child(3){animation-delay:.14s}
+@keyframes rise{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+
+h2{font-size:22px;margin:52px 0 8px;scroll-margin-top:64px}
 .sub{color:var(--ink-2);font-size:14px}
-.note{color:var(--ink-mut);font-size:12.5px;margin-top:6px}
-.card{background:var(--surface-1);border:1px solid var(--border);border-radius:10px;padding:18px;margin-top:14px}
+.note{color:var(--ink-mut);font-size:12.5px;margin-top:8px}
+a{color:var(--acc-deep)}
+
+.card{background:var(--surface-1);border:1px solid var(--border);border-radius:12px;
+  padding:20px;margin-top:14px;box-shadow:var(--shadow)}
+.card.verdict{border-left:3px solid var(--acc);background:linear-gradient(0deg,var(--acc-soft),var(--acc-soft)),var(--surface-1)}
+
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin-top:14px}
-.tile{background:var(--surface-1);border:1px solid var(--border);border-radius:10px;padding:16px 18px}
+.tile{background:var(--surface-1);border:1px solid var(--border);border-radius:12px;
+  padding:16px 18px;box-shadow:var(--shadow);
+  transition:transform .25s cubic-bezier(.2,.7,.3,1), box-shadow .25s}
+.tile:hover{transform:translateY(-3px);box-shadow:0 2px 4px rgba(20,20,19,.05),0 14px 32px rgba(20,20,19,.09)}
 .tile .k{font-size:13px;color:var(--ink-2);display:flex;align-items:center;gap:7px}
 .tile .swatch{width:10px;height:10px;border-radius:3px;display:inline-block}
-.tile .v{font-size:30px;font-weight:650;margin-top:2px}
+.tile .v{font-size:30px;font-weight:650;margin-top:2px;font-variant-numeric:tabular-nums}
 .tile .d{font-size:12.5px;color:var(--ink-mut);margin-top:2px}
+
 table{border-collapse:collapse;width:100%;font-size:13.5px;margin-top:10px}
-th,td{padding:7px 10px;text-align:right;border-bottom:1px solid var(--grid)}
+th,td{padding:8px 10px;text-align:right;border-bottom:1px solid var(--grid)}
 th:first-child,td:first-child{text-align:left}
 th{color:var(--ink-2);font-weight:600;font-size:12.5px}
 td{font-variant-numeric:tabular-nums}
-.ok{color:var(--good);font-weight:600}.fail{color:var(--bad);font-weight:600}
+tbody tr{transition:background .15s}
+tbody tr:hover{background:var(--acc-soft)}
+.ok{color:var(--good);font-weight:600}.fail{color:var(--bad);font-weight:600}.warn{color:var(--s-lev);font-weight:600}
+
 .filters{display:flex;gap:6px;flex-wrap:wrap;margin-top:14px}
-.filters button{font:inherit;font-size:13px;padding:5px 14px;border-radius:16px;border:1px solid var(--border);
-  background:var(--surface-1);color:var(--ink-2);cursor:pointer}
+.filters button{font:inherit;font-size:13px;padding:5px 15px;border-radius:18px;border:1px solid var(--border);
+  background:var(--surface-1);color:var(--ink-2);cursor:pointer;
+  transition:background .2s,color .2s,border-color .2s,transform .15s}
+.filters button:hover{border-color:var(--acc);color:var(--acc-deep)}
+.filters button:active{transform:scale(.96)}
 .filters button[aria-pressed="true"]{background:var(--ink-1);color:var(--page);border-color:var(--ink-1);font-weight:600}
+
 .legend{display:flex;gap:16px;font-size:12.5px;color:var(--ink-2);margin:10px 0 0 2px;flex-wrap:wrap}
 .legend span{display:flex;align-items:center;gap:6px}
 .legend i{width:14px;height:3px;border-radius:2px;display:inline-block}
+
 svg{display:block;width:100%;height:auto}
-svg text{font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
+svg text{font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+.chartbox{overflow-x:auto}
+svg .bar{animation:barIn .5s cubic-bezier(.2,.7,.3,1) backwards}
+@keyframes barIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+svg .dot{transform-box:fill-box;transform-origin:center;animation:pop .5s cubic-bezier(.34,1.56,.64,1) backwards;
+  transition:r .15s}
+svg .dot:hover{r:9}
+@keyframes pop{from{opacity:0;transform:scale(0)}to{opacity:1;transform:scale(1)}}
+
 .tt{position:fixed;pointer-events:none;background:var(--surface-1);border:1px solid var(--border);
-  border-radius:8px;padding:8px 11px;font-size:12.5px;box-shadow:0 4px 14px rgba(0,0,0,.12);display:none;z-index:9;min-width:150px}
+  border-radius:10px;padding:8px 11px;font-size:12.5px;box-shadow:var(--shadow);display:none;z-index:30;min-width:150px}
 .tt b{font-variant-numeric:tabular-nums}
 .tt .row{display:flex;justify-content:space-between;gap:14px}
-.chartbox{overflow-x:auto}
-a{color:var(--s-qqq)}
-footer{margin-top:48px;color:var(--ink-mut);font-size:12.5px;border-top:1px solid var(--grid);padding-top:16px}
+
+.lamp{width:10px;height:10px;border-radius:50%;display:inline-block;border:1px solid var(--border)}
+.lamp.on{background:var(--acc);animation:pulse 2.4s ease-out infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(217,119,87,.45)}70%{box-shadow:0 0 0 9px rgba(217,119,87,0)}100%{box-shadow:0 0 0 0 rgba(217,119,87,0)}}
+
+.findings{padding-left:20px;display:grid;gap:9px;font-size:14px}
+input[type=range]{accent-color:var(--acc)}
+
+.reveal{opacity:0;transform:translateY(16px);transition:opacity .6s ease,transform .6s cubic-bezier(.2,.7,.3,1)}
+.reveal.in{opacity:1;transform:none}
+.tiles.reveal .tile{opacity:0;transform:translateY(12px);
+  transition:opacity .5s ease,transform .5s cubic-bezier(.2,.7,.3,1)}
+.tiles.reveal.in .tile{opacity:1;transform:none}
+.tiles.reveal.in .tile:nth-child(2){transition-delay:.08s}
+.tiles.reveal.in .tile:nth-child(3){transition-delay:.16s}
+.tiles.reveal.in .tile:nth-child(4){transition-delay:.24s}
+
+footer{margin-top:56px;color:var(--ink-mut);font-size:12.5px;border-top:1px solid var(--grid);padding-top:18px}
+
+@media (prefers-reduced-motion: reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important}
+  html{scroll-behavior:auto}
+  .reveal,.tiles.reveal .tile{opacity:1;transform:none}
+}
 </style>
 </head>
 <body>
-<div class="wrap">
-  <h1>每月定投 QQQ 是投资纳指的最优解吗？</h1>
-  <p class="sub">研究档案：「三信号动态仓位框架」（CAPE + DD + VIX）独立复现审计 · 数据截至 <span id="endDate"></span> · 每月月初定投 $10,000 ·
-    最终策略的实盘跟踪见 <a href="./">主页</a></p>
 
-  <div class="card" id="verdict">
-    <b>复现结论：</b>QQQ / TQQQ 两条定投基线与原文一致（✅ 复现成功）；三信号策略的头条数字
-    —— 平均 IRR 34.0%、平均回撤 -52%、终值 119.4 倍 —— 按公布规则<b class="fail">无法复现</b>。
-    字面规则得到的平均 IRR 为 <b>18.7%</b>；即使采用对原文最有利的规则变体也只有 25.3%。
-    原文 2000/2005 起点的「33 倍」「29 倍」只有在<b>不把大底时 2×/3× 的额外投入计入本金</b>时才能对上。
+<header class="top">
+  <div class="topin">
+    <a class="brand" href="./">ndx<em>lab</em></a>
+    <nav>
+      <a href="./">← Live tracker</a>
+      <a href="#repro">Reproduction</a>
+      <a href="#options">Options</a>
+      <a href="#pick">Final pick</a>
+      <a href="#sandbox">Sandbox</a>
+    </nav>
+  </div>
+</header>
+
+<div class="wrap">
+  <section class="hero">
+    <div class="eyebrow">Research archive · every claim backed by rerunnable backtests</div>
+    <h1>Is monthly DCA into QQQ the best way to own the Nasdaq?</h1>
+    <p class="sub">An independent reproduction and audit of the viral “three-signal dynamic allocation”
+    framework, 16 option overlays, and the search that produced the final strategy.
+    $10,000 invested monthly · data through <span id="endDate"></span> ·
+    the chosen strategy is tracked live on the <a href="./">home page</a>.</p>
+  </section>
+
+  <div class="card verdict reveal" id="verdict">
+    <b>Verdict:</b> the QQQ and TQQQ DCA baselines match the original post. The three-signal strategy’s
+    headline numbers — <b>34% avg IRR, 119× terminal multiple</b> — <b class="fail">do not reproduce</b>
+    under the published rules: the literal rules yield <b>18.7%</b> avg IRR; the most favorable
+    rule variant reaches only 25.3%. The claimed “33×” only matches when extra buy-the-dip
+    contributions are excluded from cost basis.
   </div>
 
-  <h2>三种策略 · 五起点平均（2000/2005/2010/2015/2020）</h2>
-  <div class="tiles" id="tiles"></div>
-  <p class="note">倍数 = 终值 ÷ 实际总投入（含三信号在低位的额外投入）。IRR 为资金加权年化（XIRR）。</p>
+  <h2 id="repro" class="reveal">Three strategies, five starting years averaged</h2>
+  <p class="sub reveal">Starts: 2000 / 2005 / 2010 / 2015 / 2020. Multiple = terminal value ÷ total invested
+  (including extra dip-buying capital). IRR is money-weighted (XIRR).</p>
+  <div class="tiles reveal" id="tiles"></div>
 
-  <h2>原文声称 vs 本复现</h2>
-  <div class="card" style="overflow-x:auto">
+  <h2 class="reveal">Claimed vs. reproduced</h2>
+  <div class="card reveal" style="overflow-x:auto">
     <table id="claims">
-      <thead><tr><th>指标</th><th>原文声称</th><th>本复现</th><th>判定</th></tr></thead>
+      <thead><tr><th>Metric</th><th>Claimed</th><th>Reproduced</th><th>Verdict</th></tr></thead>
       <tbody>
-        <tr><td>QQQ 平均 IRR</td><td>19.2%</td><td>19.6%</td><td class="ok">✅ 一致</td></tr>
-        <tr><td>TQQQ 平均 IRR / 平均 MDD</td><td>37.3% / -83.7%</td><td>38.4% / -83.9%</td><td class="ok">✅ 一致</td></tr>
-        <tr><td>TQQQ 2000 起点 MDD</td><td>-92.8%</td><td>-93.2%</td><td class="ok">✅ 一致</td></tr>
-        <tr><td>三信号 平均 IRR</td><td>34.0%</td><td>18.7%（最有利变体 25.3%）</td><td class="fail">❌ 无法复现</td></tr>
-        <tr><td>三信号 平均倍数</td><td>119.4x</td><td>10.1x</td><td class="fail">❌ 无法复现</td></tr>
-        <tr><td>三信号 2000 起点倍数</td><td>33x</td><td>20.3x（若漏算额外本金则 32.2x）</td><td class="fail">⚠️ 口径问题</td></tr>
-        <tr><td>三信号 2015/2020 相对 QQQ</td><td>约 0.9 倍</td><td>0.74x / 1.08x（平均 0.91）</td><td class="ok">✅ 一致</td></tr>
-        <tr><td>2010 起点终值高于 TQQQ</td><td>高于</td><td>7.2x vs 62.2x，远低于</td><td class="fail">❌ 不成立</td></tr>
+        <tr><td>QQQ avg IRR</td><td>19.2%</td><td>19.6%</td><td class="ok">✓ Match</td></tr>
+        <tr><td>TQQQ avg IRR / avg MDD</td><td>37.3% / −83.7%</td><td>38.4% / −83.9%</td><td class="ok">✓ Match</td></tr>
+        <tr><td>TQQQ 2000-start MDD</td><td>−92.8%</td><td>−93.2%</td><td class="ok">✓ Match</td></tr>
+        <tr><td>Three-signal avg IRR</td><td>34.0%</td><td>18.7% (best variant 25.3%)</td><td class="fail">✗ Fails</td></tr>
+        <tr><td>Three-signal avg multiple</td><td>119.4×</td><td>10.1×</td><td class="fail">✗ Fails</td></tr>
+        <tr><td>Three-signal 2000-start multiple</td><td>33×</td><td>20.3× (32.2× if extra capital ignored)</td><td class="warn">⚠ Basis issue</td></tr>
+        <tr><td>2015 / 2020 starts vs QQQ</td><td>≈0.9×</td><td>0.74× / 1.08× (avg 0.91)</td><td class="ok">✓ Match</td></tr>
+        <tr><td>2010 start beats TQQQ</td><td>Higher</td><td>7.2× vs 62.2× — far lower</td><td class="fail">✗ Fails</td></tr>
       </tbody>
     </table>
   </div>
 
-  <h2>组合总值走势（对数轴）</h2>
-  <div class="filters" id="startFilters" role="group" aria-label="起点年份"></div>
-  <div class="card chartbox">
+  <h2 class="reveal">Portfolio value over time <span style="font-size:14px;color:var(--ink-mut);font-family:ui-sans-serif,system-ui,sans-serif">(log scale)</span></h2>
+  <div class="filters reveal" id="startFilters" role="group" aria-label="Starting year"></div>
+  <div class="card chartbox reveal">
     <div class="legend">
-      <span><i style="background:var(--s-qqq)"></i>定投 QQQ</span>
-      <span><i style="background:var(--s-tqqq)"></i>定投 TQQQ</span>
-      <span><i style="background:var(--s-sig)"></i>三信号</span>
+      <span><i style="background:var(--s-qqq)"></i>DCA QQQ</span>
+      <span><i style="background:var(--s-tqqq)"></i>DCA TQQQ</span>
+      <span><i style="background:var(--s-sig)"></i>Three-signal</span>
     </div>
     <div id="curveChart"></div>
     <p class="note" id="curveNote"></p>
   </div>
 
-  <h2>分起点指标</h2>
-  <div class="card chartbox"><div id="irrChart"></div></div>
-  <div class="card chartbox"><div id="mddChart"></div></div>
-  <div class="card" style="overflow-x:auto">
+  <h2 class="reveal">By starting year</h2>
+  <div class="card chartbox reveal"><div id="irrChart"></div></div>
+  <div class="card chartbox reveal"><div id="mddChart"></div></div>
+  <div class="card reveal" style="overflow-x:auto">
     <table id="metricsTable">
-      <thead><tr><th>起点</th><th>策略</th><th>IRR</th><th>最大回撤</th><th>总投入</th><th>终值</th><th>倍数</th><th>相对 QQQ</th></tr></thead>
+      <thead><tr><th>Start</th><th>Strategy</th><th>IRR</th><th>Max DD</th><th>Invested</th><th>Terminal</th><th>Multiple</th><th>vs QQQ</th></tr></thead>
       <tbody></tbody>
     </table>
   </div>
 
-  <h2>期权篇：增强收益或买保险，哪个真的有用？</h2>
-  <div class="card">
-    <b>方法：</b>无免费历史期权链，用 Black-Scholes + ^VXN 隐波 + 偏斜 + 均值回归期限结构合成价格，
-    并用 <b>CBOE 真实 BXN 备兑指数校准</b>（合成 8.82% vs 真实 8.84% CAGR，2009-2026）。买入付 103%、卖出收 97% 模拟价差。
+  <h2 id="options" class="reveal">Options: income, insurance, or leverage — what actually works?</h2>
+  <div class="card reveal">
+    <b>Method:</b> no free historical option chains exist, so prices are synthesized with
+    Black-Scholes + ^VXN implied vol + skew + a mean-reverting term structure, then
+    <b>calibrated against CBOE’s real BXN covered-call index</b> (synthetic 8.82% vs actual 8.84% CAGR,
+    2009–2026). 3% bid-ask friction each way.
   </div>
-  <div class="legend" style="margin-top:14px">
-    <span><i style="background:var(--s-qqq);height:10px;width:10px;border-radius:5px"></i>基线（无期权）</span>
-    <span><i style="background:var(--s-tqqq);height:10px;width:10px;border-radius:5px"></i>收益增强</span>
-    <span><i style="background:var(--s-sig);height:10px;width:10px;border-radius:5px"></i>保险</span>
-    <span><i style="background:var(--s-lev);height:10px;width:10px;border-radius:5px"></i>期权杠杆</span>
+  <div class="legend reveal" style="margin-top:14px">
+    <span><i style="background:var(--s-qqq);height:10px;width:10px;border-radius:5px"></i>Baseline (no options)</span>
+    <span><i style="background:var(--s-tqqq);height:10px;width:10px;border-radius:5px"></i>Income</span>
+    <span><i style="background:var(--s-sig);height:10px;width:10px;border-radius:5px"></i>Insurance</span>
+    <span><i style="background:var(--s-lev);height:10px;width:10px;border-radius:5px"></i>Option leverage</span>
   </div>
-  <div class="card chartbox"><div id="scatterChart"></div>
-    <p class="note">五起点平均。左上 = 更优（高收益、浅回撤）。LEAPS 全仓（平均 IRR 为负、MDD -95%+）超出坐标范围未画出。</p>
+  <div class="card chartbox reveal"><div id="scatterChart"></div>
+    <p class="note">Five-start averages. Up and left is better. All-in LEAPS (negative IRR, −95% MDD) plots off-scale and is omitted.</p>
   </div>
-  <div class="card" style="overflow-x:auto">
+  <div class="card reveal" style="overflow-x:auto">
     <table id="optTable">
-      <thead><tr><th>策略</th><th>类别</th><th>平均 IRR</th><th>平均 MDD</th><th>平均倍数</th><th>Calmar</th></tr></thead>
+      <thead><tr><th>Strategy</th><th>Family</th><th>Avg IRR</th><th>Avg MDD</th><th>Avg multiple</th><th>Calmar</th></tr></thead>
       <tbody></tbody>
     </table>
   </div>
-  <div class="card">
-    <ol style="padding-left:20px;display:grid;gap:8px;font-size:14px">
-      <li><b>没有任何期权叠加显著提升风险调整后收益</b>——Calmar 前四名全部与无期权的 DCA QQQ 打平（0.61-0.62）。期权经校准后是公平定价的，叠加只是移动风险位置再扣摩擦。</li>
-      <li><b>保护 Put = 公平保险</b>：10%OTM/3月每年花约 4pp 收益，回撤 -36%→-27%，Calmar 不变。按风险承受力买，别按收益预期买。</li>
-      <li><b>备兑在纳指上是负优化</b>：纳指收益集中在少数大涨月，卖 Call 正好卖掉它们（真实 BXN 16.7 年年化 8.8% vs QQQ 19.9%）。</li>
-      <li><b>给 TQQQ 买尾部保险买不到</b>：滚动 OTM Put 只把 -84% 改善 2~5pp。纳指的深回撤是多年阴跌，Put 到期作废、行权价随市场下移——保得住跳崖，保不住阴跌。SQQQ 对照组更差。<b>控制杠杆回撤的唯一办法是降杠杆。</b></li>
-      <li><b>「现金 70% + 30% 十二月期 ATM Call」是比 TQQQ 形状更好的杠杆</b>：IRR 23.1%、MDD -44.9%（2000 起点 -53% vs TQQQ -93%），凸性自动去杠杆、亏损有硬底。但对长端隐波假设敏感，其相对 QQQ 的超额在压力定价下消失——当结构选择用，别当 alpha 用。</li>
-      <li><b>全仓滚动 LEAPS 是灾难</b>（平均 IRR 为负）：单笔亏损有限 ≠ 组合有底，期权杠杆必须配大比例现金袖。</li>
+  <div class="card reveal">
+    <ol class="findings">
+      <li><b>No option overlay improves risk-adjusted returns.</b> The top four Calmar ratios all tie plain
+        DCA QQQ (0.61–0.62). Calibrated options are fairly priced — overlays relocate risk, then subtract friction.</li>
+      <li><b>Protective puts are fair insurance:</b> ~4pp of annual return buys drawdown −36% → −27% at unchanged
+        Calmar. Buy for risk tolerance, not for return.</li>
+      <li><b>Covered calls hurt on the Nasdaq.</b> Returns concentrate in a few big up-months, and short calls
+        sell exactly those (real BXN: 8.8% vs QQQ 19.9% annualized over 16.7 years).</li>
+      <li><b>Tail insurance for TQQQ cannot be bought.</b> Rolling OTM puts improve −84% by only 2–5pp:
+        the Nasdaq’s deep drawdowns are multi-year grinds, so puts expire worthless while strikes ratchet down.
+        The only way to cut leveraged drawdown is less leverage.</li>
+      <li><b>Cash 70% + 30% twelve-month ATM calls is better-shaped leverage than TQQQ</b> — IRR 23.1%,
+        MDD −45% (vs −93% for TQQQ from 2000), with automatic deleveraging and a hard floor. But its edge
+        over QQQ vanishes under stressed vol pricing: a structural choice, not alpha.</li>
+      <li><b>All-in rolling LEAPS is a disaster</b> (negative avg IRR). Bounded loss per contract ≠ a floor
+        for the portfolio — option leverage needs a large cash sleeve.</li>
     </ol>
   </div>
 
-  <h2>最终答案：组合策略「动态凸性」</h2>
-  <div class="card">
-    <b>设计：</b>修复版三信号（CAPE 滚动 30 年分位 + 滚动 2 年高点回撤 + VIX）驱动的动态仓位——
-    大底把内部储备仓全部打进 TQQQ 杠杆袖（上限 40%），高估期存钱（储备上限 30%），过热缓慢减仓。
-    每月固定投 $10k，无额外注资，参数事先定死、零搜索。
+  <h2 id="pick" class="reveal">The final pick: Dynamic Convexity</h2>
+  <div class="card reveal">
+    <b>Design:</b> a repaired three-signal rule set (30-year rolling CAPE percentile + 2-year drawdown + VIX)
+    drives allocation. Deep bottoms deploy the internal reserve into a TQQQ sleeve (cap 40%);
+    expensive regimes bank new cash (reserve cap 30%); overheated regimes trim slowly.
+    Fixed $10k/month, no extra capital, parameters fixed in advance — zero search.
   </div>
-  <div class="card" style="overflow-x:auto">
+  <div class="card reveal" style="overflow-x:auto">
     <table id="combTable">
-      <thead><tr><th>策略</th><th>平均 IRR</th><th>平均 MDD</th><th>平均倍数</th><th>Calmar</th></tr></thead>
+      <thead><tr><th>Strategy</th><th>Avg IRR</th><th>Avg MDD</th><th>Avg multiple</th><th>Calmar</th></tr></thead>
       <tbody></tbody>
     </table>
   </div>
-  <div class="card">
-    <b>为什么选它：</b>唯一在不增加回撤的前提下同时提升 IRR、终值倍数（近 2 倍）和 Calmar 的策略；
-    五个起点对 QQQ 定投四胜一平；不含期权，零定价模型风险。
-    <br><b>三句实话：</b>①超额主要由 2008 一次危机兑现（样本 n=1）；②Calmar 优势对回撤阈值敏感
-    （放宽到 -18% 会多抓 2020 年 4 月的底、却拿着 TQQQ 进 2022 年熊市，Calmar 掉到 0.58）；
-    ③嫌规则复杂就选 QQQ 定投（0.61），差距是「更好」不是「碾压」。
-    <br><b>机制发现：</b>危机抄底要用 TQQQ 不要用期权——恐慌期 VXN 45~60，买 Call 等于按天价隐波买凸性
-    （Call 袖版本 MDD 反而到 -60%）；期权凸性只适合平静期低隐波时做静态杠杆。
+  <div class="card reveal">
+    <b>Why it wins:</b> the only strategy that raises IRR, terminal multiple (~2×) and Calmar without deeper
+    drawdowns; beats DCA QQQ in four of five starts; holds no options, so zero pricing-model risk.
+    <br><br><b>Three honest caveats:</b> ① most of the edge comes from a single crisis (2008, n = 1);
+    ② the Calmar edge is threshold-sensitive — loosening the drawdown trigger to −18% catches April 2020
+    but rides TQQQ into the 2022 bear (Calmar drops to 0.58);
+    ③ if the rules feel heavy, plain DCA QQQ (0.61) is close behind — this is “better”, not “crushing”.
+    <br><br><b>Mechanism:</b> buy crises with TQQQ, not calls. Panic-era vol (VXN 45–60) makes convexity
+    ruinously expensive — the call-sleeve variant hit −60% MDD. Option convexity only works as static
+    leverage in calm, low-vol regimes.
   </div>
 
-  <h2>$1M 模拟仓 · 长期跟踪</h2>
-  <div class="card" id="trackerCard"></div>
-  <div class="card">
+  <h2 id="sandbox" class="reveal">Simulation sandbox</h2>
+  <div class="card reveal" id="trackerCard"></div>
+  <div class="card reveal">
     <div style="display:flex;gap:18px;flex-wrap:wrap;align-items:center">
       <div style="flex:1;min-width:260px">
-        <label for="simStart" style="font-size:13px;color:var(--ink-2)">起始月份：<b id="simStartLabel"></b></label>
+        <label for="simStart" style="font-size:13px;color:var(--ink-2)">Start month: <b id="simStartLabel"></b></label>
         <input type="range" id="simStart" min="0" value="0" step="1" style="width:100%">
       </div>
-      <div class="filters" id="simAdd" role="group" aria-label="每月追加">
-        <button data-m="10000" aria-pressed="true">每月追加 $10k</button>
-        <button data-m="0" aria-pressed="false">仅一次性 $1M</button>
+      <div class="filters" id="simAdd" role="group" aria-label="Monthly contribution" style="margin-top:0">
+        <button data-m="10000" aria-pressed="true">+$10k / month</button>
+        <button data-m="0" aria-pressed="false">Lump sum only</button>
       </div>
     </div>
     <div class="tiles" id="simTiles" style="margin-top:16px"></div>
     <div class="legend" style="margin-top:14px">
-      <span><i style="background:var(--s-sig)"></i>动态凸性（TQQQ 袖）</span>
-      <span><i style="background:var(--s-qqq)"></i>同现金流买入 QQQ</span>
+      <span><i style="background:var(--s-sig)"></i>Dynamic Convexity (TQQQ sleeve)</span>
+      <span><i style="background:var(--s-qqq)"></i>Same cash flows → QQQ</span>
     </div>
     <div class="chartbox"><div id="simChart"></div></div>
     <div id="simAlloc" style="margin-top:12px"></div>
-    <p class="note">初始一次性投入 $1,000,000，按「动态凸性（TQQQ 袖）」规则每月第一个交易日机械执行；对照线为完全相同现金流下无脑买入 QQQ。曲线与回撤为月度粒度（日内回撤更深）。「仅一次性」模式下高估存钱分支无新钱可存，策略特征减弱，属规则的诚实结果。</p>
+    <p class="note">A $1,000,000 lump sum executed mechanically on the first trading day of each month under
+    the Dynamic Convexity (TQQQ sleeve) rules; the benchmark buys QQQ with identical cash flows.
+    Monthly granularity — intraday drawdowns run deeper. In lump-sum-only mode the “bank when expensive”
+    branch has no new cash to bank, so the strategy’s character weakens: an honest artifact of the rules.
+    The actual live plan (with its own contribution schedule) is tracked on the <a href="./">home page</a>.</p>
   </div>
-  <div class="card">
-    <b style="font-size:14px">操作日志（非正常定投月份）</b>
+  <div class="card reveal">
+    <b style="font-size:14px">Action log</b> <span class="note" style="margin:0">— months that deviate from normal DCA</span>
     <div style="max-height:320px;overflow-y:auto;margin-top:8px">
-      <table id="simOps"><thead><tr><th>月份</th><th>动作</th><th>金额</th></tr></thead><tbody></tbody></table>
+      <table id="simOps"><thead><tr><th>Month</th><th>Action</th><th>Amount</th></tr></thead><tbody></tbody></table>
     </div>
   </div>
 
-  <h2>为什么复现不出来</h2>
-  <div class="card">
-    <ol style="padding-left:20px;display:grid;gap:8px;font-size:14px">
-      <li><b>CAPE「便宜」信号是死的。</b>按 1871 年以来全历史分位，现代 CAPE 几乎永远高于 20% 分位——该信号 1990 年后从未触发，「大底」只能靠 DD+VIX 同时亮，2000-2026 年间只有 2008-11 至 2009-04 共 6 个月达标。2002、2020、2022 全部落空。</li>
-      <li><b>DD&gt;20% 连亮约 13 年。</b>NDX 跌 83% 后直到 2014 年才回前高，「小底双倍投入」在 2001-2014 每月触发。2000 起点实际投入 $5.05M，比基础定投多 59%——终值优势大半来自多投的钱，不是择时。</li>
-      <li><b>「高估不投」在 2015 年后造成严重现金拖累。</b>2010/2015/2020 起点分别有 87/87/45 个月不买股票，错过史上最强牛市段，且这三个起点一次大底都没等到。三信号在 2015 起点跑输无脑定投 QQQ。</li>
+  <h2 class="reveal">Why the headline numbers fail</h2>
+  <div class="card reveal">
+    <ol class="findings">
+      <li><b>The CAPE “cheap” signal is dead.</b> Against its full history since 1871, modern CAPE almost never
+        drops below the 20th percentile — the signal hasn’t fired since 1990. A “deep bottom” then requires
+        drawdown + VIX together, which happened in exactly 6 months (2008-11 → 2009-04) across 2000–2026.
+        It missed 2002, 2020 and 2022 entirely.</li>
+      <li><b>The drawdown signal stayed lit for ~13 years.</b> NDX fell 83% and didn’t reclaim its high until
+        2014, so “double down” fired every month from 2001 to 2014. The 2000 start invests $5.05M — 59% more
+        than plain DCA. Most of the terminal edge is extra money, not timing.</li>
+      <li><b>“Don’t buy when expensive” became a severe cash drag after 2015.</b> The 2010 / 2015 / 2020 starts
+        skipped equities for 87 / 87 / 45 months, missing the strongest bull run on record — and never met a
+        single deep bottom. The 2015 start loses to plain DCA QQQ.</li>
     </ol>
   </div>
 
   <footer>
-    数据源：Yahoo Finance（分红调整价）· CBOE VIX · FRED DGS3MO · multpl.com CAPE（Shiller 口径）。
-    2010-02 之前 TQQQ 为合成序列（3×NDX 日收益 − 利率拖累，与真实 TQQQ 重叠段校准，日收益相关性 0.9986）。
-    信号于每月首个交易日以前一收盘为止的数据计算，无前视。<br><br>
-    本页面为量化研究复现，<b>不构成任何投资建议</b>。杠杆 ETF 的回撤是真实代价。
-    · <a href="./">主页：动态凸性 $1M 计划实盘跟踪</a>
+    Data: Yahoo Finance (dividend-adjusted) · CBOE VIX · FRED DGS3MO · multpl.com CAPE (Shiller).
+    TQQQ before 2010-02 is synthetic — 3× NDX daily returns minus financing drag, calibrated on the overlap
+    with the real fund (0.9986 daily correlation). Signals use only data through the prior close; no lookahead.<br><br>
+    Research reproduction — <b>not investment advice</b>. Leveraged-ETF drawdowns are real.
+    · <a href="./">Live tracker: the Dynamic Convexity $1M plan</a>
   </footer>
 </div>
 
@@ -219,12 +339,37 @@ footer{margin-top:48px;color:var(--ink-mut);font-size:12.5px;border-top:1px soli
 
 <script src="sim.js"></script>
 <script>
-const NAMES = {qqq:"定投 QQQ", tqqq:"定投 TQQQ", signal:"三信号"};
+const NAMES = {qqq:"DCA QQQ", tqqq:"DCA TQQQ", signal:"Three-signal"};
 const COLORS = {qqq:"var(--s-qqq)", tqqq:"var(--s-tqqq)", signal:"var(--s-sig)"};
 const KEYS = ["qqq","tqqq","signal"];
 const fmt$ = v => v >= 1e6 ? "$"+(v/1e6).toFixed(v>=1e7?0:1)+"M" : "$"+Math.round(v/1e3)+"k";
 const fmtFull = v => "$"+Math.round(v).toLocaleString("en-US");
+const REDUCED = matchMedia("(prefers-reduced-motion: reduce)").matches;
 let DB, curYear;
+
+// data.json is regenerated daily by the Python pipeline with Chinese strategy
+// names; translate at display time so the pipeline stays untouched.
+const EN = {
+  "动态凸性 (Call袖)":"Dynamic Convexity (Call sleeve)",
+  "动态凸性 (TQQQ袖)":"Dynamic Convexity (TQQQ sleeve)",
+  "现金+30% ATM Call (12月期)":"Cash + 30% ATM Call (12m)",
+  "现金+50% ATM Call (12月期)":"Cash + 50% ATM Call (12m)",
+  "LEAPS 10%ITM Call定投 (12月期)":"LEAPS 10% ITM Call DCA (12m)",
+  "LEAPS 20%ITM Call定投 (12月期)":"LEAPS 20% ITM Call DCA (12m)",
+  "TQQQ+15%SQQQ月度再平衡":"TQQQ + 15% SQQQ rebalanced",
+  "TQQQ+尾部对冲 (15%OTM x1)":"TQQQ + tail hedge (15% OTM ×1)",
+  "TQQQ+尾部对冲 (15%OTM x3)":"TQQQ + tail hedge (15% OTM ×3)",
+  "TQQQ+尾部对冲 (25%OTM x3)":"TQQQ + tail hedge (25% OTM ×3)",
+  "保护Put QQQ (10%OTM/3月)":"Protective put QQQ (10% OTM / 3m)",
+  "保护Put QQQ (5%OTM/1月)":"Protective put QQQ (5% OTM / 1m)",
+  "卖Put入场 QQQ (2%OTM)":"Cash-secured put QQQ (2% OTM)",
+  "备兑 QQQ (卖2%OTM月度Call)":"Covered call QQQ (2% OTM monthly)",
+  "备兑 QQQ (卖5%OTM月度Call)":"Covered call QQQ (5% OTM monthly)",
+  "领口 QQQ (P10%/C5%)":"Collar QQQ (10% put / 5% call)",
+};
+const enName = s => EN[s] || s;
+const FAM_EN = {"基线":"Baseline","收益增强":"Income","保险":"Insurance","杠杆替代":"Leverage"};
+const FAM_COLOR = {"基线":"var(--s-qqq)","收益增强":"var(--s-tqqq)","保险":"var(--s-sig)","杠杆替代":"var(--s-lev)"};
 
 fetch("data.json").then(r=>r.json()).then(d=>{ DB=d; init(); });
 
@@ -232,98 +377,133 @@ function init(){
   document.getElementById("endDate").textContent = DB.end;
   buildTiles(); buildFilters(); buildMetricsTable();
   setYear("2000");
-  buildBars("irrChart","irr_pct","IRR（资金加权年化，%）",1);
-  buildBars("mddChart","mdd_pct","最大回撤（组合总值路径，%）",1);
+  buildBars("irrChart","irr_pct","IRR — money-weighted annualized (%)",1);
+  buildBars("mddChart","mdd_pct","Max drawdown — portfolio value path (%)",1);
   if(DB.options) buildOptions();
   if(DB.combined) buildCombined();
   if(DB.sim) buildSimSection();
+  setupReveal();
 }
 
-const ACT_LABEL = {BOTTOM:"大底：全储备买入 TQQQ", MILD:"小底：储备 1/3 加投 QQQ",
-  CRASH:"急跌：卖出杠杆袖一半", EXPENSIVE:"高估：新钱存入储备",
-  OVERHEAT:"过热：减仓杠杆袖 1/12", SLEEVE_CAP:"上限修剪：袖→QQQ", NORMAL:"正常定投"};
+/* ---------- motion helpers ---------- */
+function setupReveal(){
+  const els = document.querySelectorAll(".reveal");
+  if(REDUCED || !("IntersectionObserver" in window)){ els.forEach(e=>e.classList.add("in")); return; }
+  const io = new IntersectionObserver(entries=>{
+    entries.forEach(e=>{ if(e.isIntersecting){ e.target.classList.add("in"); io.unobserve(e.target); } });
+  },{threshold:.08, rootMargin:"0px 0px -8% 0px"});
+  els.forEach(e=>io.observe(e));
+}
+
+function animateLines(cont){
+  if(REDUCED) return;
+  cont.querySelectorAll("polyline").forEach(pl=>{
+    const len = pl.getTotalLength();
+    pl.style.strokeDasharray = len;
+    pl.style.strokeDashoffset = len;
+    pl.getBoundingClientRect();                       // force layout
+    pl.style.transition = "stroke-dashoffset 1.1s cubic-bezier(.4,0,.2,1)";
+    pl.style.strokeDashoffset = "0";
+    pl.addEventListener("transitionend", ()=>{ pl.style.strokeDasharray = "none"; }, {once:true});
+  });
+}
+
+function countUp(el, target, decimals, suffix){
+  if(REDUCED){ el.textContent = target.toFixed(decimals)+suffix; return; }
+  const t0 = performance.now(), dur = 900;
+  (function tick(t){
+    const p = Math.min(1,(t-t0)/dur), e = 1-Math.pow(1-p,3);
+    el.textContent = (target*e).toFixed(decimals)+suffix;
+    if(p<1) requestAnimationFrame(tick);
+  })(t0);
+}
+
+/* ---------- simulation sandbox ---------- */
+const ACT_LABEL = {BOTTOM:"Deep bottom: full reserve → TQQQ", MILD:"Mild bottom: ⅓ reserve → QQQ",
+  CRASH:"Crash: sell half the TQQQ sleeve", EXPENSIVE:"Expensive: new cash → reserve",
+  OVERHEAT:"Overheated: trim sleeve 1/12", SLEEVE_CAP:"Cap trim: sleeve → QQQ", NORMAL:"Normal DCA"};
 let simMonthly = 10000;
 
 function buildSimSection(){
   buildTracker();
   const sl = document.getElementById("simStart");
   sl.max = DB.sim.months.length - 13;
-  sl.addEventListener("input", renderSim);
+  sl.addEventListener("input", ()=>renderSim(false));
   document.getElementById("simAdd").addEventListener("click", e=>{
     const b = e.target.closest("button"); if(!b) return;
     simMonthly = +b.dataset.m;
     document.querySelectorAll("#simAdd button").forEach(x=>
       x.setAttribute("aria-pressed", x===b ? "true":"false"));
-    renderSim();
+    renderSim(true);
   });
-  renderSim();
+  renderSim(true);
 }
 
 function buildTracker(){
   const t = DB.tracker, f = t.flags;
   const lamp = (on, label, val) =>
     `<span style="display:inline-flex;align-items:center;gap:6px;margin-right:16px">
-      <span style="width:10px;height:10px;border-radius:50%;background:${on?"var(--s-sig)":"var(--grid)"};border:1px solid var(--border)"></span>
+      <span class="lamp${on?" on":""}" style="${on?"":"background:var(--grid)"}"></span>
       <span style="font-size:13px;color:${on?"var(--ink-1)":"var(--ink-mut)"}">${label} ${val}</span></span>`;
   let action;
-  if(t.n_low>=2) action = "大底：三倍力度买入 TQQQ 杠杆袖";
-  else if(t.n_low===1) action = "小底：加投 QQQ 并滴灌储备";
-  else if(f.crash) action = "急跌预警：减半杠杆袖";
-  else if(f.expensive) action = "高估：本月新钱存入储备仓";
-  else if(f.overheated) action = "正常定投；若过热已连续 6 个月则减仓杠杆袖 1/12";
-  else action = "正常定投 QQQ + 储备滴灌";
+  if(t.n_low>=2) action = "Deep bottom: deploy the full reserve into the TQQQ sleeve at 3× intensity";
+  else if(t.n_low===1) action = "Mild bottom: extra QQQ buy plus reserve drip";
+  else if(f.crash) action = "Crash warning: halve the TQQQ sleeve";
+  else if(f.expensive) action = "Expensive: bank this month’s cash into the reserve";
+  else if(f.overheated) action = "Normal DCA; trim the sleeve 1/12 after 6 consecutive overheated months";
+  else action = "Normal DCA into QQQ plus reserve drip";
   document.getElementById("trackerCard").innerHTML = `
-    <b>本月信号面板</b> <span class="note">决策日 ${t.decision_day} · 数据截至 ${t.as_of} · 每日自动更新</span>
+    <b>This month’s signals</b> <span class="note" style="margin:0">decision day ${t.decision_day} · data through ${t.as_of} · refreshed daily</span>
     <div style="margin-top:10px">
-      ${lamp(f.cape_cheap, "估值便宜", `CAPE分位 ${(t.cape_pct*100).toFixed(0)}%（阈值<25%）`)}
-      ${lamp(f.dd_deep, "深度回撤", `${(t.dd2y*100).toFixed(1)}%（阈值<-20%）`)}
-      ${lamp(f.vix_panic, "极度恐慌", `VIX ${t.vix5.toFixed(1)}（阈值>40）`)}
+      ${lamp(f.cape_cheap, "Valuation cheap", `— CAPE pct ${(t.cape_pct*100).toFixed(0)}% (needs <25%)`)}
+      ${lamp(f.dd_deep, "Deep drawdown", `— ${(t.dd2y*100).toFixed(1)}% (needs <−20%)`)}
+      ${lamp(f.vix_panic, "Panic", `— VIX ${t.vix5.toFixed(1)} (needs >40)`)}
     </div>
     <div style="margin-top:8px" class="note">
-      亮灯数 n = ${t.n_low} · 急跌${f.crash?"⚠️":"无"} · 高估${f.expensive?"是":"否"} · 过热${f.overheated?"是":"否"}</div>
-    <div style="margin-top:8px;font-size:14px"><b>本月动作：</b>${action}</div>`;
+      Signals lit: ${t.n_low} · crash ${f.crash?"⚠":"no"} · expensive ${f.expensive?"yes":"no"} · overheated ${f.overheated?"yes":"no"}</div>
+    <div style="margin-top:8px;font-size:14px"><b>This month’s action:</b> ${action}</div>`;
 }
 
-function renderSim(){
+function renderSim(animate){
   const sim = DB.sim;
   const i0 = +document.getElementById("simStart").value;
   document.getElementById("simStartLabel").textContent = sim.months[i0].slice(0,7);
   const r = ndxSim.runSim(sim, i0, simMonthly, 1_000_000);
 
   document.getElementById("simTiles").innerHTML = [
-    ["当前市值", fmt$(r.terminal), `总投入 ${fmt$(r.contributed)}`],
-    ["XIRR", (r.irr*100).toFixed(1)+"%", `同现金流 QQQ：${(r.benchIrr*100).toFixed(1)}%`],
-    ["最大回撤（月度）", (r.mdd*100).toFixed(1)+"%", `QQQ 对照：${(r.benchMdd*100).toFixed(1)}%`],
-    ["相对 QQQ 终值", (r.terminal/r.benchTerminal).toFixed(2)+"×", `QQQ 终值 ${fmt$(r.benchTerminal)}`],
+    ["Portfolio value", fmt$(r.terminal), `invested ${fmt$(r.contributed)}`],
+    ["XIRR", (r.irr*100).toFixed(1)+"%", `QQQ, same flows: ${(r.benchIrr*100).toFixed(1)}%`],
+    ["Max drawdown (monthly)", (r.mdd*100).toFixed(1)+"%", `QQQ benchmark: ${(r.benchMdd*100).toFixed(1)}%`],
+    ["vs QQQ terminal", (r.terminal/r.benchTerminal).toFixed(2)+"×", `QQQ terminal ${fmt$(r.benchTerminal)}`],
   ].map(x=>`<div class="tile"><div class="k">${x[0]}</div><div class="v" style="font-size:24px">${x[1]}</div><div class="d">${x[2]}</div></div>`).join("");
 
-  drawSimChart(r, sim, i0);
+  drawSimChart(r, sim, i0, animate);
 
   const a = r.alloc, tot = a.qqq + a.tqqq + a.reserve;
   const seg = (v,c,l)=> v/tot<0.005 ? "" :
     `<div style="width:${(v/tot*100).toFixed(1)}%;background:${c};height:100%" title="${l}"></div>`;
   document.getElementById("simAlloc").innerHTML = `
-    <div style="font-size:13px;color:var(--ink-2);margin-bottom:6px">当前配置：
-      QQQ ${(a.qqq/tot*100).toFixed(0)}% · TQQQ ${(a.tqqq/tot*100).toFixed(0)}% · 储备 ${(a.reserve/tot*100).toFixed(0)}%</div>
+    <div style="font-size:13px;color:var(--ink-2);margin-bottom:6px">Current allocation:
+      QQQ ${(a.qqq/tot*100).toFixed(0)}% · TQQQ ${(a.tqqq/tot*100).toFixed(0)}% · reserve ${(a.reserve/tot*100).toFixed(0)}%</div>
     <div style="display:flex;height:14px;border-radius:7px;overflow:hidden;border:1px solid var(--border)">
-      ${seg(a.qqq,"var(--s-qqq)","QQQ")}${seg(a.tqqq,"var(--s-tqqq)","TQQQ")}${seg(a.reserve,"var(--grid)","储备")}</div>`;
+      ${seg(a.qqq,"var(--s-qqq)","QQQ")}${seg(a.tqqq,"var(--s-tqqq)","TQQQ")}${seg(a.reserve,"var(--grid)","Reserve")}</div>`;
 
   const rows = r.ops.filter(o=>o.act!=="NORMAL").slice().reverse().map(o=>
     `<tr><td>${sim.months[o.i].slice(0,7)}</td><td>${ACT_LABEL[o.act]||o.act}</td>
      <td>${o.amt>0 ? "$"+Math.round(o.amt).toLocaleString("en-US") : "—"}</td></tr>`);
   document.querySelector("#simOps tbody").innerHTML =
-    rows.length ? rows.join("") : `<tr><td colspan="3">该区间内全部为正常定投</td></tr>`;
+    rows.length ? rows.join("") : `<tr><td colspan="3">Every month in this window was a normal DCA buy.</td></tr>`;
 }
 
-function drawSimChart(r, sim, i0){
+function drawSimChart(r, sim, i0, animate){
   const cont=document.getElementById("simChart"), tt=document.getElementById("tt");
   const n = r.vals.length;
-  const W=980,H=340,L=64,R=120,T=16,B=34;
+  const W=980,H=340,L=64,R=150,T=16,B=34;
   const all = r.vals.concat(r.bench).filter(v=>v>0);
   const lo=Math.min(...all), hi=Math.max(...all);
   const x=i=>L+(W-L-R)*(n<2?0:i/(n-1));
   const y=v=>T+(H-T-B)*(1-(Math.log(v)-Math.log(lo))/(Math.log(hi)-Math.log(lo)||1));
-  let s=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="模拟仓市值走势">`;
+  let s=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Simulated portfolio value">`;
   niceLogTicks(lo,hi).forEach(v=>{
     s+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)"/>
         <text x="${L-8}" y="${y(v)+4}" text-anchor="end" font-size="11" fill="var(--ink-mut)">${fmt$(v)}</text>`;
@@ -335,7 +515,7 @@ function drawSimChart(r, sim, i0){
       s+=`<text x="${x(i)}" y="${H-10}" text-anchor="middle" font-size="11" fill="var(--ink-mut)">${m.slice(0,4)}</text>`;
   }
   s+=`<line x1="${L}" x2="${W-R}" y1="${H-B}" y2="${H-B}" stroke="var(--axis)"/>`;
-  const series=[["动态凸性",r.vals,"var(--s-sig)"],["同现金流 QQQ",r.bench,"var(--s-qqq)"]];
+  const series=[["Dynamic Convexity",r.vals,"var(--s-sig)"],["QQQ, same flows",r.bench,"var(--s-qqq)"]];
   const ends=[];
   series.forEach(([label,vals,color])=>{
     const pts=vals.map((v,i)=>`${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(" ");
@@ -349,6 +529,7 @@ function drawSimChart(r, sim, i0){
   s+=`<rect id="simhit" x="${L}" y="${T}" width="${W-L-R}" height="${H-T-B}" fill="transparent"/>`;
   s+=`</svg>`;
   cont.innerHTML=s;
+  if(animate) animateLines(cont);
   const svg=cont.querySelector("svg"), hair=svg.querySelector("#simxh"), hit=svg.querySelector("#simhit");
   hit.addEventListener("mousemove",e=>{
     const pt=svg.createSVGPoint(); pt.x=e.clientX; pt.y=e.clientY;
@@ -357,7 +538,7 @@ function drawSimChart(r, sim, i0){
     hair.setAttribute("x1",x(i)); hair.setAttribute("x2",x(i)); hair.setAttribute("opacity",".6");
     tt.style.display="block";
     tt.innerHTML=`<div style="color:var(--ink-2);margin-bottom:4px">${sim.months[i0+i].slice(0,7)}</div>
-      <div class="row"><span style="color:var(--s-sig)">动态凸性</span><b>${fmtFull(r.vals[i])}</b></div>
+      <div class="row"><span style="color:var(--s-sig)">Dyn. Convexity</span><b>${fmtFull(r.vals[i])}</b></div>
       <div class="row"><span style="color:var(--s-qqq)">QQQ</span><b>${fmtFull(r.bench[i])}</b></div>`;
     tt.style.left=Math.min(e.clientX+14,innerWidth-tt.offsetWidth-8)+"px";
     tt.style.top=(e.clientY+14)+"px";
@@ -365,26 +546,25 @@ function drawSimChart(r, sim, i0){
   hit.addEventListener("mouseleave",()=>{ hair.setAttribute("opacity","0"); tt.style.display="none"; });
 }
 
+/* ---------- combined & options ---------- */
 function buildCombined(){
   const rows = DB.combined.avg.slice().sort((a,b)=>b.calmar-a.calmar);
   const best = rows[0];
   const tb=document.querySelector("#combTable tbody");
   tb.innerHTML = rows.map(r=>{
     const hl = r.strategy===best.strategy ? ' style="font-weight:650"' : '';
-    const tag = r.strategy===best.strategy ? ' <span class="ok">← 最终选择</span>' : '';
-    return `<tr${hl}><td>${r.strategy}${tag}</td><td>${r.irr_pct.toFixed(1)}%</td>
+    const tag = r.strategy===best.strategy ? ' <span class="ok">← final pick</span>' : '';
+    return `<tr${hl}><td>${enName(r.strategy)}${tag}</td><td>${r.irr_pct.toFixed(1)}%</td>
       <td>${r.mdd_pct.toFixed(1)}%</td><td>${r.multiple.toFixed(1)}x</td><td>${r.calmar.toFixed(2)}</td></tr>`;
   }).join("");
 }
-
-const FAM_COLOR = {"基线":"var(--s-qqq)","收益增强":"var(--s-tqqq)","保险":"var(--s-sig)","杠杆替代":"var(--s-lev)"};
 
 function buildOptions(){
   const rows = DB.options.avg.slice().sort((a,b)=>b.calmar-a.calmar);
   const tb=document.querySelector("#optTable tbody");
   tb.innerHTML = rows.map(r=>`<tr>
-    <td><span style="background:${FAM_COLOR[r.family]};width:9px;height:9px;border-radius:50%;display:inline-block;margin-right:6px"></span>${r.strategy}</td>
-    <td>${r.family}</td><td>${r.irr_pct.toFixed(1)}%</td><td>${r.mdd_pct.toFixed(1)}%</td>
+    <td><span style="background:${FAM_COLOR[r.family]};width:9px;height:9px;border-radius:50%;display:inline-block;margin-right:6px"></span>${enName(r.strategy)}</td>
+    <td>${FAM_EN[r.family]||r.family}</td><td>${r.irr_pct.toFixed(1)}%</td><td>${r.mdd_pct.toFixed(1)}%</td>
     <td>${r.multiple.toFixed(1)}x</td><td>${r.calmar.toFixed(2)}</td></tr>`).join("");
 
   const pts = rows.filter(r=>r.irr_pct>0);
@@ -395,8 +575,8 @@ function buildOptions(){
   const ylo=Math.min(...ys)-3, yhi=Math.max(...ys)+3;
   const x=v=>L+(W-L-R)*((v-xlo)/(xhi-xlo));
   const y=v=>T+(H-T-B)*(1-(v-ylo)/(yhi-ylo));
-  let s=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="期权策略收益-回撤散点">`;
-  s+=`<text x="${L}" y="16" font-size="12.5" font-weight="600" fill="var(--ink-2)">平均 IRR（%，纵轴） vs 平均最大回撤（%，横轴）</text>`;
+  let s=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Option strategies: return vs drawdown">`;
+  s+=`<text x="${L}" y="16" font-size="12.5" font-weight="600" fill="var(--ink-2)">Avg IRR (%, y-axis) vs avg max drawdown (%, x-axis)</text>`;
   for(let v=Math.ceil(ylo/10)*10; v<=yhi; v+=10)
     s+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)"/>
         <text x="${L-8}" y="${y(v)+4}" text-anchor="end" font-size="11" fill="var(--ink-mut)">${v}</text>`;
@@ -405,9 +585,10 @@ function buildOptions(){
         <text y="${H-24}" x="${x(v)}" text-anchor="middle" font-size="11" fill="var(--ink-mut)">${v}</text>`;
   const SHORT={"DCA QQQ":"QQQ","DCA TQQQ":"TQQQ"};
   pts.forEach((p,i)=>{
-    const label = SHORT[p.strategy] || (p.strategy.startsWith("现金+") ? p.strategy.split(" ")[0] : "");
-    s+=`<circle cx="${x(p.mdd_pct)}" cy="${y(p.irr_pct)}" r="7" fill="${FAM_COLOR[p.family]}"
-         stroke="var(--surface-1)" stroke-width="2" data-i="${i}"/>`;
+    const en = enName(p.strategy);
+    const label = SHORT[p.strategy] || (en.startsWith("Cash + ") ? "Cash+"+en.split(" ")[2] : "");
+    s+=`<circle class="dot" cx="${x(p.mdd_pct)}" cy="${y(p.irr_pct)}" r="7" fill="${FAM_COLOR[p.family]}"
+         stroke="var(--surface-1)" stroke-width="2" data-i="${i}" style="animation-delay:${i*45}ms"/>`;
     if(label) s+=`<text x="${x(p.mdd_pct)}" y="${y(p.irr_pct)-11}" text-anchor="middle" font-size="11.5" font-weight="600" fill="var(--ink-2)">${label}</text>`;
   });
   s+=`</svg>`;
@@ -416,10 +597,10 @@ function buildOptions(){
     c.addEventListener("mousemove",e=>{
       const p=pts[+c.dataset.i];
       tt.style.display="block";
-      tt.innerHTML=`<div style="color:${FAM_COLOR[p.family]};margin-bottom:3px">${p.strategy}</div>
+      tt.innerHTML=`<div style="color:${FAM_COLOR[p.family]};margin-bottom:3px">${enName(p.strategy)}</div>
         <div class="row"><span>IRR</span><b>${p.irr_pct.toFixed(1)}%</b></div>
         <div class="row"><span>MDD</span><b>${p.mdd_pct.toFixed(1)}%</b></div>
-        <div class="row"><span>倍数</span><b>${p.multiple.toFixed(1)}x</b></div>
+        <div class="row"><span>Multiple</span><b>${p.multiple.toFixed(1)}x</b></div>
         <div class="row"><span>Calmar</span><b>${p.calmar.toFixed(2)}</b></div>`;
       tt.style.left=Math.min(e.clientX+14,innerWidth-tt.offsetWidth-8)+"px";
       tt.style.top=(e.clientY+14)+"px";
@@ -428,6 +609,7 @@ function buildOptions(){
   });
 }
 
+/* ---------- headline tiles & main charts ---------- */
 function avg(key,field){
   const ys=Object.keys(DB.starts);
   return ys.reduce((a,y)=>a+DB.starts[y].strategies[key][field],0)/ys.length;
@@ -438,16 +620,17 @@ function buildTiles(){
     const irr=avg(k,"irr_pct"), mdd=avg(k,"mdd_pct"), mult=avg(k,"multiple");
     return `<div class="tile">
       <div class="k"><span class="swatch" style="background:${COLORS[k]}"></span>${NAMES[k]}</div>
-      <div class="v">${irr.toFixed(1)}%</div>
-      <div class="d">平均 IRR · 平均 MDD ${mdd.toFixed(1)}% · 平均倍数 ${mult.toFixed(1)}x</div>
+      <div class="v" data-n="${irr.toFixed(1)}">0.0%</div>
+      <div class="d">avg IRR · avg MDD ${mdd.toFixed(1)}% · avg multiple ${mult.toFixed(1)}x</div>
     </div>`;
   }).join("");
+  el.querySelectorAll(".v").forEach(v=>countUp(v, +v.dataset.n, 1, "%"));
 }
 
 function buildFilters(){
   const el=document.getElementById("startFilters");
   el.innerHTML = Object.keys(DB.starts).map(y=>
-    `<button aria-pressed="false" data-y="${y}">起点 ${y}</button>`).join("");
+    `<button aria-pressed="false" data-y="${y}">Start ${y}</button>`).join("");
   el.addEventListener("click",e=>{
     const b=e.target.closest("button"); if(!b) return; setYear(b.dataset.y);
   });
@@ -460,7 +643,7 @@ function setYear(y){
   drawCurves(y);
   const s=DB.starts[y].strategies;
   document.getElementById("curveNote").textContent =
-    `起点 ${y}-01 至 ${DB.end}。终值：QQQ ${fmt$(s.qqq.terminal)} · TQQQ ${fmt$(s.tqqq.terminal)} · 三信号 ${fmt$(s.signal.terminal)}（三信号总投入 ${fmt$(s.signal.contributions)}，其余 ${fmt$(s.qqq.contributions)}）`;
+    `Start ${y}-01 → ${DB.end}. Terminal: QQQ ${fmt$(s.qqq.terminal)} · TQQQ ${fmt$(s.tqqq.terminal)} · three-signal ${fmt$(s.signal.terminal)} (three-signal invested ${fmt$(s.signal.contributions)}, baselines ${fmt$(s.qqq.contributions)})`;
 }
 
 function niceLogTicks(lo,hi){
@@ -478,7 +661,7 @@ function drawCurves(year){
   const months=data.qqq.map(p=>p[0]);
   const x=i=>L+(W-L-R)*(i/(months.length-1));
   const y=v=>T+(H-T-B)*(1-(Math.log(v)-Math.log(lo))/(Math.log(hi)-Math.log(lo)));
-  let s=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="组合总值走势，起点${year}">`;
+  let s=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Portfolio value, start ${year}">`;
   niceLogTicks(lo,hi).forEach(v=>{
     s+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)" stroke-width="1"/>
         <text x="${L-8}" y="${y(v)+4}" text-anchor="end" font-size="11" fill="var(--ink-mut)">${fmt$(v)}</text>`;
@@ -504,6 +687,7 @@ function drawCurves(year){
   s+=`<rect id="hit" x="${L}" y="${T}" width="${W-L-R}" height="${H-T-B}" fill="transparent"/>`;
   s+=`</svg>`;
   cont.innerHTML=s;
+  animateLines(cont);
   hookCurveHover(cont, year, months, x, L, W-R);
 }
 
@@ -553,7 +737,7 @@ function buildBars(id, field, title, dec){
       const path = v>=0
         ? `M${bx},${top+h} L${bx},${top+r} Q${bx},${top} ${bx+r},${top} L${bx+barW-r},${top} Q${bx+barW},${top} ${bx+barW},${top+r} L${bx+barW},${top+h} Z`
         : `M${bx},${top} L${bx},${top+h-r} Q${bx},${top+h} ${bx+r},${top+h} L${bx+barW-r},${top+h} Q${bx+barW},${top+h} ${bx+barW},${top+h-r} L${bx+barW},${top} Z`;
-      s+=`<path d="${path}" fill="${COLORS[k]}" data-i="${bars.length}"/>`;
+      s+=`<path class="bar" d="${path}" fill="${COLORS[k]}" data-i="${bars.length}" style="animation-delay:${bars.length*35}ms"/>`;
       bars.push({yr,k,v});
     });
   });
@@ -564,7 +748,7 @@ function buildBars(id, field, title, dec){
     p.addEventListener("mousemove",e=>{
       const b=bars[+p.dataset.i];
       tt.style.display="block";
-      tt.innerHTML=`<div style="color:var(--ink-2)">起点 ${b.yr}</div>
+      tt.innerHTML=`<div style="color:var(--ink-2)">Start ${b.yr}</div>
         <div class="row"><span style="color:${COLORS[b.k]}">${NAMES[b.k]}</span><b>${b.v.toFixed(dec)}%</b></div>`;
       tt.style.left=Math.min(e.clientX+14,innerWidth-tt.offsetWidth-8)+"px";
       tt.style.top=(e.clientY+14)+"px";
