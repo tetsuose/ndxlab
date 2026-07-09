@@ -1,99 +1,180 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ndxlab — 动态凸性 $1M 计划实盘跟踪</title>
+<title>ndxlab — The Dynamic Convexity $1M plan, tracked live</title>
+<meta name="description" content="A $1M rules-based Nasdaq investment plan executed mechanically once a month and tracked in public — signals, wealth curve, and a full monthly ledger.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>📈</text></svg>">
 <style>
 :root{
-  --surface-1:#fcfcfb; --page:#f9f9f7;
-  --ink-1:#0b0b0b; --ink-2:#52514e; --ink-mut:#898781;
-  --grid:#e1e0d9; --axis:#c3c2b7; --border:rgba(11,11,11,.10);
-  --s-qqq:#2a78d6; --s-tqqq:#1baf7a; --s-sig:#eda100; --s-lev:#008300;
-  --bad:#d03b3b; --good:#006300; --warnbg:rgba(237,161,0,.08);
+  --page:#FAF9F5; --surface-1:#FFFFFF; --surface-2:#F0EEE6;
+  --ink-1:#141413; --ink-2:#5E5D59; --ink-mut:#8F8D86;
+  --grid:#E8E6DC; --axis:#CFCDC3; --border:rgba(20,20,19,.12);
+  --acc:#D97757; --acc-deep:#C15F3C; --acc-soft:rgba(217,119,87,.10);
+  --s-qqq:#4C7CB8; --s-tqqq:#5E8D66; --s-sig:#D97757; --s-lev:#B78448;
+  --bad:#C13E3E; --good:#3E7B3E; --warnbg:rgba(217,119,87,.07);
+  --shadow:0 1px 2px rgba(20,20,19,.04), 0 8px 24px rgba(20,20,19,.05);
 }
 @media (prefers-color-scheme: dark){
   :root{
-    --surface-1:#1a1a19; --page:#0d0d0d;
-    --ink-1:#ffffff; --ink-2:#c3c2b7; --ink-mut:#898781;
-    --grid:#2c2c2a; --axis:#383835; --border:rgba(255,255,255,.10);
-    --s-qqq:#3987e5; --s-tqqq:#199e70; --s-sig:#c98500; --s-lev:#008300;
-    --bad:#e66767; --good:#0ca30c; --warnbg:rgba(201,133,0,.10);
+    --page:#262624; --surface-1:#30302E; --surface-2:#3A3936;
+    --ink-1:#EDEBE2; --ink-2:#B8B5AA; --ink-mut:#8F8D84;
+    --grid:#3A3936; --axis:#4C4B46; --border:rgba(237,235,226,.12);
+    --acc:#D97757; --acc-deep:#E08D6F; --acc-soft:rgba(217,119,87,.14);
+    --s-qqq:#7BA6DC; --s-tqqq:#7FB287; --s-sig:#E08D6F; --s-lev:#D4A27F;
+    --bad:#E0705F; --good:#7FB287; --warnbg:rgba(217,119,87,.10);
+    --shadow:0 1px 2px rgba(0,0,0,.2), 0 8px 24px rgba(0,0,0,.25);
   }
 }
 *{box-sizing:border-box;margin:0;padding:0}
-body{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--page);color:var(--ink-1);line-height:1.55}
-.wrap{max-width:1080px;margin:0 auto;padding:32px 20px 64px}
-h1{font-size:26px;margin-bottom:4px}
-h2{font-size:19px;margin:40px 0 6px}
+html{scroll-behavior:smooth}
+body{font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+  background:var(--page);color:var(--ink-1);line-height:1.6;
+  -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+h1,h2,.brand{font-family:ui-serif,Georgia,"Times New Roman",serif;font-weight:600;letter-spacing:-.01em}
+.wrap{max-width:1080px;margin:0 auto;padding:0 20px 72px}
+
+.top{position:sticky;top:0;z-index:20;border-bottom:1px solid var(--border);
+  background:color-mix(in srgb, var(--page) 84%, transparent);
+  backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+.topin{max-width:1080px;margin:0 auto;padding:12px 20px;display:flex;align-items:baseline;gap:24px}
+.brand{font-size:19px;color:var(--ink-1);text-decoration:none}
+.brand em{font-style:normal;color:var(--acc)}
+.top nav{margin-left:auto;display:flex;gap:18px;flex-wrap:wrap}
+.top nav a{font-size:13.5px;color:var(--ink-2);text-decoration:none;transition:color .2s}
+.top nav a:hover{color:var(--acc-deep)}
+
+.hero{padding:56px 0 8px}
+.hero .eyebrow{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--acc-deep);font-weight:600}
+.hero h1{font-size:clamp(28px,4.6vw,42px);line-height:1.15;margin:10px 0 12px;max-width:22ch}
+.hero .sub{color:var(--ink-2);font-size:15.5px;max-width:66ch}
+.hero>*{animation:rise .7s cubic-bezier(.2,.7,.3,1) backwards}
+.hero>*:nth-child(2){animation-delay:.07s}
+.hero>*:nth-child(3){animation-delay:.14s}
+@keyframes rise{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+
+h2{font-size:22px;margin:52px 0 8px;scroll-margin-top:64px}
 .sub{color:var(--ink-2);font-size:14px}
-.note{color:var(--ink-mut);font-size:12.5px;margin-top:6px}
-.card{background:var(--surface-1);border:1px solid var(--border);border-radius:10px;padding:18px;margin-top:14px}
+.note{color:var(--ink-mut);font-size:12.5px;margin-top:8px}
+a{color:var(--acc-deep)}
+
+.card{background:var(--surface-1);border:1px solid var(--border);border-radius:12px;
+  padding:20px;margin-top:14px;box-shadow:var(--shadow)}
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin-top:14px}
-.tile{background:var(--surface-1);border:1px solid var(--border);border-radius:10px;padding:16px 18px}
+.tile{background:var(--surface-1);border:1px solid var(--border);border-radius:12px;
+  padding:16px 18px;box-shadow:var(--shadow);
+  transition:transform .25s cubic-bezier(.2,.7,.3,1), box-shadow .25s}
+.tile:hover{transform:translateY(-3px);box-shadow:0 2px 4px rgba(20,20,19,.05),0 14px 32px rgba(20,20,19,.09)}
 .tile .k{font-size:13px;color:var(--ink-2)}
-.tile .v{font-size:26px;font-weight:650;margin-top:2px}
+.tile .v{font-size:26px;font-weight:650;margin-top:2px;font-variant-numeric:tabular-nums}
 .tile .d{font-size:12.5px;color:var(--ink-mut);margin-top:2px}
+
 table{border-collapse:collapse;width:100%;font-size:13.5px;margin-top:10px}
-th,td{padding:7px 10px;text-align:right;border-bottom:1px solid var(--grid)}
+th,td{padding:8px 10px;text-align:right;border-bottom:1px solid var(--grid)}
 th:first-child,td:first-child{text-align:left}
 td.act{text-align:left}
 th{color:var(--ink-2);font-weight:600;font-size:12.5px}
 td{font-variant-numeric:tabular-nums}
+tbody tr{transition:background .15s}
+tbody tr:hover{background:var(--acc-soft)}
 .ok{color:var(--good);font-weight:600}.fail{color:var(--bad);font-weight:600}
+
 .legend{display:flex;gap:16px;font-size:12.5px;color:var(--ink-2);margin:10px 0 0 2px;flex-wrap:wrap}
 .legend span{display:flex;align-items:center;gap:6px}
 .legend i{width:14px;height:3px;border-radius:2px;display:inline-block}
+
 svg{display:block;width:100%;height:auto}
-svg text{font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
+svg text{font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+.chartbox{overflow-x:auto}
+
 .tt{position:fixed;pointer-events:none;background:var(--surface-1);border:1px solid var(--border);
-  border-radius:8px;padding:8px 11px;font-size:12.5px;box-shadow:0 4px 14px rgba(0,0,0,.12);display:none;z-index:9;min-width:150px}
+  border-radius:10px;padding:8px 11px;font-size:12.5px;box-shadow:var(--shadow);display:none;z-index:30;min-width:150px}
 .tt b{font-variant-numeric:tabular-nums}
 .tt .row{display:flex;justify-content:space-between;gap:14px}
-.chartbox{overflow-x:auto}
-a{color:var(--s-qqq)}
+
+.lamp{width:10px;height:10px;border-radius:50%;display:inline-block;border:1px solid var(--border)}
+.lamp.on{background:var(--acc);animation:pulse 2.4s ease-out infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(217,119,87,.45)}70%{box-shadow:0 0 0 9px rgba(217,119,87,0)}100%{box-shadow:0 0 0 0 rgba(217,119,87,0)}}
+
 .progress{display:flex;height:16px;border-radius:8px;overflow:hidden;border:1px solid var(--border);margin-top:10px}
+.progress>div{transition:width 1s cubic-bezier(.2,.7,.3,1)}
 .badge{display:inline-block;font-size:11.5px;padding:1px 7px;border-radius:9px;border:1px solid var(--border);color:var(--ink-2);margin-left:6px}
-.honest{border-left:4px solid var(--s-sig);background:var(--warnbg)}
-.honest li{margin:4px 0}
-button.pill{font:inherit;font-size:13px;padding:5px 14px;border-radius:16px;border:1px solid var(--border);
-  background:var(--surface-1);color:var(--ink-2);cursor:pointer}
-.drilltag{background:var(--s-sig);color:#fff;border:none;font-weight:600;vertical-align:2px}
+.honest{border-left:3px solid var(--acc);background:linear-gradient(0deg,var(--warnbg),var(--warnbg)),var(--surface-1)}
+.honest li{margin:5px 0}
+button.pill{font:inherit;font-size:13px;padding:5px 15px;border-radius:18px;border:1px solid var(--border);
+  background:var(--surface-1);color:var(--ink-2);cursor:pointer;
+  transition:background .2s,color .2s,border-color .2s,transform .15s}
+button.pill:hover{border-color:var(--acc);color:var(--acc-deep)}
+button.pill:active{transform:scale(.96)}
+.drilltag{background:var(--acc);color:#fff;border:none;font-weight:600;vertical-align:2px}
 [hidden]{display:none !important}
-footer{margin-top:48px;color:var(--ink-mut);font-size:12.5px;border-top:1px solid var(--grid);padding-top:16px}
+input[type=range]{accent-color:var(--acc)}
+
+.reveal{opacity:0;transform:translateY(16px);transition:opacity .6s ease,transform .6s cubic-bezier(.2,.7,.3,1)}
+.reveal.in{opacity:1;transform:none}
+
+footer{margin-top:56px;color:var(--ink-mut);font-size:12.5px;border-top:1px solid var(--grid);padding-top:18px}
+
+@media (prefers-reduced-motion: reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important}
+  html{scroll-behavior:auto}
+  .reveal{opacity:1;transform:none}
+}
 </style>
 </head>
 <body>
-<div class="wrap">
-  <h1>「动态凸性」$1M 投资计划 · 实盘跟踪</h1>
-  <p class="sub">按固定规则每月第一个交易日机械执行一次 · 每交易日自动更新 · 数据截至 <span id="asOf"></span> ·
-    策略如何选出：<a href="research.html">研究档案</a><br>
-    页面默认展示同一计划规格的<b>全历史推演</b>（含逐月台账）；把滑块拖到最右端（2026-07 实际起点）即实盘记录。</p>
 
-  <h2>计划</h2>
-  <div class="card" id="planCard">
-    <b>规格：</b>总预算 <b>$1,000,000</b>，起始决策日 <b>2026-07-01</b>。
-    首月投入 <b>$200,000</b>；2026-08 起每个月第一个交易日投入 <b>$13,300</b>，共 60 个月至 2031-07
-    （差额 $2,000 并入最后一个月，累计投入恰为 $1,000,000）。此后月供为 0，策略继续自主运作。
-    未投入的预算放在场外现金池，按 3 个月国债利率复利。
+<header class="top">
+  <div class="topin">
+    <a class="brand" href="./">ndx<em>lab</em></a>
+    <nav>
+      <a href="#plan">Plan</a>
+      <a href="#signals">Signals</a>
+      <a href="#wealth">Wealth</a>
+      <a href="#ledger">Ledger</a>
+      <a href="#rules">Rules</a>
+      <a href="research.html">Research archive →</a>
+    </nav>
+  </div>
+</header>
+
+<div class="wrap">
+  <section class="hero">
+    <div class="eyebrow">ndxlab · Rules-based investing, tracked in public</div>
+    <h1>The “Dynamic Convexity” $1M plan, tracked live</h1>
+    <p class="sub">One mechanical execution on the first trading day of each month, under rules fixed
+    in advance — no discretion, ever. Refreshed every trading day · data through <span id="asOf"></span> ·
+    how the strategy was chosen: <a href="research.html">research archive</a>.<br>
+    By default the page shows a <b>full-history dry run</b> of the same plan spec, monthly ledger included;
+    drag the slider to the far right (2026-07, the actual start) for the live record.</p>
+  </section>
+
+  <h2 id="plan" class="reveal">The plan</h2>
+  <div class="card reveal" id="planCard">
+    <b>Spec:</b> total budget <b>$1,000,000</b>, first decision day <b>2026-07-01</b>.
+    The first month deploys <b>$200,000</b>; from 2026-08, <b>$13,300</b> goes in on the first trading
+    day of each month for 60 months through 2031-07 (the $2,000 remainder folds into the final month,
+    so contributions total exactly $1,000,000). After that, contributions stop and the strategy runs
+    on its own. Undeployed budget sits in an off-portfolio cash pool compounding at the 3-month T-bill rate.
     <div class="progress" id="planBar"></div>
     <div class="note" id="planBarNote"></div>
   </div>
 
-  <h2>本月信号面板</h2>
-  <div class="card" id="trackerCard"></div>
+  <h2 id="signals" class="reveal">This month’s signals</h2>
+  <div class="card reveal" id="trackerCard"></div>
 
-  <h2>总财富曲线（对数轴）<span class="badge drilltag" hidden>历史推演</span></h2>
-  <div class="card chartbox">
+  <h2 id="wealth" class="reveal">Total wealth <span style="font-size:14px;color:var(--ink-mut);font-family:ui-sans-serif,system-ui,sans-serif">(log scale)</span> <span class="badge drilltag" hidden>dry run</span></h2>
+  <div class="card chartbox reveal">
     <div class="legend">
-      <span><i style="background:var(--s-sig)"></i>动态凸性 + 场外现金池</span>
-      <span><i style="background:var(--s-qqq)"></i>同现金流 QQQ + 场外现金池</span>
-      <span><i style="background:repeating-linear-gradient(90deg,var(--ink-mut) 0 4px,transparent 4px 7px)"></i>纳指 NDX（$1M 一次性持有，不含分红）</span>
+      <span><i style="background:var(--s-sig)"></i>Dynamic Convexity + cash pool</span>
+      <span><i style="background:var(--s-qqq)"></i>Same cash flows → QQQ + cash pool</span>
+      <span><i style="background:repeating-linear-gradient(90deg,var(--ink-mut) 0 4px,transparent 4px 7px)"></i>NDX — $1M buy-and-hold, price only</span>
     </div>
     <div id="wealthChart"></div>
     <div id="modeCard" style="margin-top:12px;border-top:1px solid var(--grid);padding-top:12px">
       <div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap">
-        <label for="startSlider" style="font-size:13px;color:var(--ink-2)">起始月份：<b id="startLabel"></b></label>
+        <label for="startSlider" style="font-size:13px;color:var(--ink-2)">Start month: <b id="startLabel"></b></label>
         <button class="pill" id="jumpBtn"></button>
       </div>
       <input type="range" id="startSlider" min="0" step="1" style="width:100%;margin-top:6px">
@@ -102,67 +183,85 @@ footer{margin-top:48px;color:var(--ink-mut);font-size:12.5px;border-top:1px soli
     <p class="note" id="chartNote"></p>
   </div>
 
-  <h2>当前状态 <span class="badge drilltag" hidden>历史推演</span></h2>
+  <h2 class="reveal">Current state <span class="badge drilltag" hidden>dry run</span></h2>
   <div class="tiles" id="statTiles"></div>
-  <div class="card">
+  <div class="card reveal">
     <div id="alloc"></div>
     <p class="note" id="statNote"></p>
   </div>
 
-  <h2>逐月操作台账 <span class="badge drilltag" hidden>历史推演</span></h2>
-  <div class="card" style="overflow-x:auto">
+  <h2 id="ledger" class="reveal">Monthly ledger <span class="badge drilltag" hidden>dry run</span></h2>
+  <div class="card reveal" style="overflow-x:auto">
     <div style="max-height:420px;overflow-y:auto">
-      <table id="ledger">
-        <thead><tr><th>决策日</th><th>动作</th><th>本月投入</th><th>分支金额</th><th>组合市值</th><th>场外现金池</th><th>总财富</th></tr></thead>
+      <table id="ledgerTable">
+        <thead><tr><th>Decision day</th><th>Action</th><th>Contribution</th><th>Branch amount</th><th>Portfolio</th><th>Cash pool</th><th>Total wealth</th></tr></thead>
         <tbody></tbody>
       </table>
     </div>
-    <p class="note">每个决策日一行（含正常定投月份），新月份在上。「分支金额」是当月分支实际搬动的钱：大底 = 买入 TQQQ 的总额；小底/正常 = 从储备加投 QQQ 的金额；急跌/过热 = 卖袖回收金额；高估 = 存入储备的金额。上限修剪单独标注。</p>
+    <p class="note">One row per decision day (normal DCA months included), newest first. “Branch amount” is
+    the cash that month’s branch actually moved: deep bottom = total TQQQ purchase; mild bottom / normal =
+    reserve deployed into QQQ; crash / overheat = sleeve proceeds; expensive = cash banked into the reserve.
+    Cap trims are badged separately.</p>
   </div>
 
-  <h2>策略规则（全部事先定死，无相机决策）</h2>
-  <div class="card">
-    <b>三个信号（每月第一个交易日，用前一收盘为止的数据，无前视）：</b>
+  <h2 id="rules" class="reveal">The rules — all fixed in advance, no discretion</h2>
+  <div class="card reveal">
+    <b>Three signals (first trading day of each month, using data through the prior close — no lookahead):</b>
     <ol style="padding-left:20px;margin-top:6px;display:grid;gap:4px;font-size:14px">
-      <li><b>估值便宜</b>：Shiller CAPE（标普 500 代理）在滚动 30 年窗口中的分位 &lt; 25%</li>
-      <li><b>深度回撤</b>：NDX（5 日均）距滚动 2 年高点回撤超过 20%</li>
-      <li><b>极度恐慌</b>：VIX 5 日均值 &gt; 40</li>
+      <li><b>Cheap valuation:</b> Shiller CAPE (S&amp;P 500 proxy) below the 25th percentile of its rolling 30-year window</li>
+      <li><b>Deep drawdown:</b> NDX (5-day avg) more than 20% below its rolling 2-year high</li>
+      <li><b>Panic:</b> 5-day average VIX above 40</li>
     </ol>
-    <div style="margin-top:12px"><b>六分支决策树（n = 亮灯数，自上而下取第一个命中）：</b></div>
+    <div style="margin-top:12px"><b>Six-branch decision tree (n = signals lit; first match from the top wins):</b></div>
     <table>
-      <thead><tr><th>条件</th><th style="text-align:left">动作</th></tr></thead>
+      <thead><tr><th>Condition</th><th style="text-align:left">Action</th></tr></thead>
       <tbody>
-        <tr><td>n ≥ 2（大底）</td><td class="act">本月投入 + <b>全部储备</b> 买入 TQQQ 杠杆袖</td></tr>
-        <tr><td>n = 1（小底）</td><td class="act">本月投入买 QQQ，另从储备取 <b>1/3</b> 加投 QQQ</td></tr>
-        <tr><td>25 日急跌 &gt; 12%</td><td class="act">卖出杠杆袖<b>一半</b>入储备；本月投入买 QQQ</td></tr>
-        <tr><td>高估（CAPE 分位 &gt; 70% 且贴近 2 年高点）</td><td class="act">本月投入<b>存入储备</b>，不买股票</td></tr>
-        <tr><td>过热连续 ≥ 6 个月（CAPE 分位 &gt; 85% 或 VIX &lt; 12）</td><td class="act">卖出杠杆袖 <b>1/12</b> 入储备；本月投入买 QQQ</td></tr>
-        <tr><td>其余</td><td class="act">正常定投：本月投入买 QQQ + 储备 <b>1/6</b> 滴灌买 QQQ</td></tr>
+        <tr><td>n ≥ 2 (deep bottom)</td><td class="act">Contribution + <b>the full reserve</b> buys the TQQQ sleeve</td></tr>
+        <tr><td>n = 1 (mild bottom)</td><td class="act">Contribution buys QQQ, plus <b>⅓ of the reserve</b></td></tr>
+        <tr><td>25-day crash &gt; 12%</td><td class="act">Sell <b>half the sleeve</b> into the reserve; contribution buys QQQ</td></tr>
+        <tr><td>Expensive (CAPE pct &gt; 70% and near the 2-year high)</td><td class="act">Contribution <b>goes to the reserve</b>; no equity buy</td></tr>
+        <tr><td>Overheated ≥ 6 straight months (CAPE pct &gt; 85% or VIX &lt; 12)</td><td class="act">Trim the sleeve <b>1/12</b> into the reserve; contribution buys QQQ</td></tr>
+        <tr><td>Otherwise</td><td class="act">Normal DCA: contribution buys QQQ + <b>1/6 of the reserve</b> drips into QQQ</td></tr>
       </tbody>
     </table>
-    <div style="margin-top:12px;font-size:14px"><b>两个硬上限：</b>储备仓 ≤ 组合的 <b>30%</b>（超出部分强制买 QQQ）；TQQQ 杠杆袖 ≤ 组合的 <b>40%</b>（每 6 个月检查一次，超出削到上限、换成 QQQ）。</div>
-    <p class="note">完整设计依据、五起点回测与稳健性检验见 <a href="research.html">研究档案</a>。</p>
+    <div style="margin-top:12px;font-size:14px"><b>Two hard caps:</b> reserve ≤ <b>30%</b> of the portfolio
+    (overflow force-buys QQQ); TQQQ sleeve ≤ <b>40%</b> (checked every 6 months; excess trimmed into QQQ).</div>
+    <p class="note">Full design rationale, five-start backtests and robustness checks:
+    <a href="research.html">research archive</a>.</p>
   </div>
 
-  <h2>必须一起说的实话</h2>
-  <div class="card honest">
+  <h2 class="reveal">The honest caveats</h2>
+  <div class="card honest reveal">
     <ul style="padding-left:20px;font-size:14px">
-      <li>回测中的超额收益<b>主要由 2008 一次危机兑现</b>——大底检测器 2000-2026 年间只在 2008-11 至 2009-04 触发过，样本本质上 n=1。</li>
-      <li>在<b>本计划口径</b>（61 个月投完 + 现金池计入总财富）下，把同一规格套在 2000/2005/2010/2015/2020 五个历史起点，相对同现金流 QQQ 分别为 <b>1.04× / 3.30× / 1.00× / 0.92× / 0.99×</b>——无危机的窗口略输 QQQ。<b>月供结束后高估分支再无新钱可存、储备会被滴灌耗干</b>（2000 起点到 2008 大底时储备只剩组合的 0.15%），危机来得太晚就接不住：本计划的危机 alpha 窗口大约只有 2026-2033。</li>
-      <li>Calmar 优势<b>对回撤阈值敏感</b>：把 -20% 放宽到 -18% 会多抓 2020 年 4 月的底、却拿着 TQQQ 进 2022 年熊市，Calmar 从 0.68 掉到 0.58（低于 QQQ 定投的 0.61）。</li>
-      <li><b>退出规则弱于入场规则</b>：多年阴跌中 n ≥ 1 会把「急跌」「过热」两个卖出分支锁死，杠杆袖只能硬扛（2000-2002 形态即如此）。这是框架已知且未解决的设计矛盾。</li>
-      <li>本页曲线与最大回撤为<b>月度粒度</b>（每月只有决策日一个数据点），日内与日间的真实回撤更深。</li>
-      <li><b>回测非未来。</b>本页是个人研究的公开跟踪，不构成任何投资建议；杠杆 ETF 的回撤是真实代价。</li>
+      <li>The backtest’s excess return <b>comes almost entirely from one crisis</b> — the deep-bottom detector
+        fired only from 2008-11 to 2009-04 across 2000–2026. Effectively n = 1.</li>
+      <li>On <b>this plan’s basis</b> (61 contribution months + cash pool counted in total wealth), the same
+        spec run from the 2000 / 2005 / 2010 / 2015 / 2020 starts ends at
+        <b>1.04× / 3.30× / 1.00× / 0.92× / 0.99×</b> vs same-cash-flow QQQ — crisis-free windows slightly lose.
+        <b>Once contributions end, the “expensive” branch has no new cash to bank and the drip drains the
+        reserve</b> (by the 2008 bottom, the 2000 start’s reserve was 0.15% of the portfolio) — a crisis that
+        arrives too late can’t be caught. The plan’s crisis-alpha window is roughly 2026–2033.</li>
+      <li>The Calmar edge is <b>threshold-sensitive</b>: loosening −20% to −18% catches April 2020 but rides
+        TQQQ into the 2022 bear — Calmar falls from 0.68 to 0.58, below DCA QQQ’s 0.61.</li>
+      <li><b>Exit rules are weaker than entry rules:</b> in a multi-year grind, n ≥ 1 locks out both sell
+        branches (“crash”, “overheated”), so the sleeve just rides it down — exactly the 2000–2002 shape.
+        A known, unresolved design tension.</li>
+      <li>Curves and max drawdown here are <b>monthly</b> (one point per decision day); true intraday and
+        interday drawdowns run deeper.</li>
+      <li><b>A backtest is not the future.</b> This page is the public tracking of personal research —
+        not investment advice. Leveraged-ETF drawdowns are real.</li>
     </ul>
   </div>
 
   <footer>
-    数据源：Yahoo Finance（分红调整价）· CBOE VIX · FRED DGS3MO · multpl.com CAPE（Shiller 口径，标普 500 代理而非纳指自身估值）。
-    2010-02 之前 TQQQ 为合成序列（3×NDX 日收益 − 利率拖累，与真实 TQQQ 重叠段校准）。
-    信号于每月首个交易日以前一收盘为止的数据计算，无前视。
-    浏览器端状态机与 Python 回测引擎逐月交叉验证（相对误差 &lt; 2e-3）。<br><br>
-    <b>本页不构成任何投资建议。</b>
-    · <a href="research.html">研究档案：复现审计 / 期权矩阵 / 策略对比</a>
+    Data: Yahoo Finance (dividend-adjusted) · CBOE VIX · FRED DGS3MO · multpl.com CAPE (Shiller basis —
+    an S&amp;P 500 proxy, not the Nasdaq’s own valuation). TQQQ before 2010-02 is synthetic
+    (3× NDX daily returns minus financing drag, calibrated on the overlap with the real fund).
+    Signals use only data through the prior close; no lookahead.
+    The browser state machine is cross-checked month by month against the Python backtest engine
+    (relative error &lt; 2e-3).<br><br>
+    <b>Not investment advice.</b>
+    · <a href="research.html">Research archive: reproduction audit / options matrix / strategy comparison</a>
   </footer>
 </div>
 
@@ -182,10 +281,11 @@ const fmt$ = v => v >= 1e6 ? "$"+(v/1e6).toFixed(v>=1e7?1:2)+"M" : "$"+Math.roun
 const fmtFull = v => "$"+Math.round(v).toLocaleString("en-US");
 const fmtSign = v => (v>=0?"+":"−")+"$"+Math.round(Math.abs(v)).toLocaleString("en-US");
 const pct = (v,d=1) => (v*100).toFixed(d)+"%";
+const REDUCED = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const ACT = {
-  BOTTOM:"大底：投入+全部储备 → TQQQ", MILD:"小底：买 QQQ + 储备 1/3 加投",
-  CRASH:"急跌：卖出杠杆袖一半 → 储备", EXPENSIVE:"高估：本月投入 → 储备",
-  OVERHEAT:"过热：杠杆袖减仓 1/12 → 储备", NORMAL:"正常定投：买 QQQ + 储备滴灌",
+  BOTTOM:"Deep bottom: contribution + full reserve → TQQQ", MILD:"Mild bottom: buy QQQ + ⅓ reserve",
+  CRASH:"Crash: sell half the sleeve → reserve", EXPENSIVE:"Expensive: contribution → reserve",
+  OVERHEAT:"Overheated: trim sleeve 1/12 → reserve", NORMAL:"Normal DCA: buy QQQ + reserve drip",
 };
 let DB, PLAN_I0;
 
@@ -196,7 +296,7 @@ function init(){
   PLAN_I0 = DB.sim.months.indexOf(PLAN.start);
   if(PLAN_I0 < 0){
     document.getElementById("planCard").insertAdjacentHTML("beforeend",
-      `<p class="fail">数据缺少起始决策日 ${PLAN.start}，无法渲染实盘状态。</p>`);
+      `<p class="fail">data.json lacks the plan’s first decision day ${PLAN.start}; the live state cannot render.</p>`);
     return;
   }
   buildTracker();
@@ -205,76 +305,101 @@ function init(){
     {kMonths: PLAN.kMonths, lastExtra: PLAN.lastExtra, budget: PLAN.budget}));
   const sl = document.getElementById("startSlider");
   sl.max = PLAN_I0; sl.value = 0;
-  sl.addEventListener("input", ()=>render(+sl.value));
+  sl.addEventListener("input", ()=>render(+sl.value, false));
   document.getElementById("jumpBtn").addEventListener("click", ()=>{
     const to = +sl.value === PLAN_I0 ? 0 : PLAN_I0;
-    sl.value = to; render(to);
+    sl.value = to; render(to, true);
   });
-  render(0);
+  render(0, true);
+  setupReveal();
 }
 
-// One renderer for both views: the default is the full-history run of the
-// plan spec (slider at 2000-01); dragging the slider to the actual plan
-// start (2026-07, right end) shows the live tracking. Same sections, no
-// duplication.
-function render(i0){
+function setupReveal(){
+  const els = document.querySelectorAll(".reveal");
+  if(REDUCED || !("IntersectionObserver" in window)){ els.forEach(e=>e.classList.add("in")); return; }
+  const io = new IntersectionObserver(entries=>{
+    entries.forEach(e=>{ if(e.isIntersecting){ e.target.classList.add("in"); io.unobserve(e.target); } });
+  },{threshold:.08, rootMargin:"0px 0px -8% 0px"});
+  els.forEach(e=>io.observe(e));
+}
+
+function animateLines(cont){
+  if(REDUCED) return;
+  cont.querySelectorAll("polyline").forEach(pl=>{
+    const len = pl.getTotalLength();
+    pl.style.strokeDasharray = len;
+    pl.style.strokeDashoffset = len;
+    pl.getBoundingClientRect();                       // force layout
+    pl.style.transition = "stroke-dashoffset 1.1s cubic-bezier(.4,0,.2,1)";
+    pl.style.strokeDashoffset = "0";
+    pl.addEventListener("transitionend", ()=>{ pl.style.strokeDasharray = "none"; }, {once:true});
+  });
+}
+
+// One renderer for both views: the default is the full-history dry run of the
+// plan spec (slider at 2000-01); dragging the slider to the actual plan start
+// (2026-07, right end) shows the live tracking. Same sections, no duplication.
+function render(i0, animate){
   const live = i0 === PLAN_I0;
   const r = ndxSim.runSim(DB.sim, i0, PLAN.monthly, PLAN.initial,
     {kMonths: PLAN.kMonths, lastExtra: PLAN.lastExtra, budget: PLAN.budget});
 
   document.getElementById("startLabel").textContent =
-    DB.sim.months[i0].slice(0,7) + (live ? "（实盘起点）" : "（历史推演）");
+    DB.sim.months[i0].slice(0,7) + (live ? " (live start)" : " (dry run)");
   document.querySelectorAll(".drilltag").forEach(x=>x.hidden = live);
   document.getElementById("jumpBtn").textContent =
-    live ? "回到全历史（2000-01）" : "跳到实盘（2026-07）";
+    live ? "Back to full history (2000-01)" : "Jump to live (2026-07)";
   document.getElementById("modeNote").innerHTML = live
-    ? "当前为<b>实盘跟踪</b>（起点 2026-07-01，计划刚起步）。往左拖动滑块可回看同一规格在历史任意起点的推演。"
-    : `以下为同一计划规格（首月 $200k + $13,300 × 60 个月 + 场外现金池）从 ${DB.sim.months[i0].slice(0,7)} 起的<b>历史推演，不是实盘记录</b>。实盘从 2026-07-01 开始——滑块拖到最右端（或点右上按钮）查看。`;
+    ? "This is the <b>live record</b> (started 2026-07-01 — the plan is just beginning). Drag the slider left to replay the same spec from any historical start."
+    : `Below is a <b>historical dry run — not the live record</b> — of the same plan spec (first month $200k + $13,300 × 60 months + cash pool) starting ${DB.sim.months[i0].slice(0,7)}. Live tracking starts 2026-07-01: drag the slider to the far right, or use the button.`;
   document.getElementById("chartNote").textContent =
-    "总财富 = 策略组合（QQQ + TQQQ 袖 + 储备仓）+ 场外现金池。对照线为完全相同现金流下无脑买入 QQQ（现金池口径相同）。" +
-    "纳指虚线为 $1M 于起点一次性持有价格指数（不含分红、无月供现金流），仅作市场形状参照，口径与前两条不同。" +
-    (live ? "计划刚起步，历史点还很少——曲线会随每个月的执行自动变长。"
-          : "推演窗口从所选起点跑到最新数据日。");
+    "Total wealth = strategy portfolio (QQQ + TQQQ sleeve + reserve) + off-portfolio cash pool. " +
+    "The benchmark buys QQQ with identical cash flows and the same cash-pool treatment. " +
+    "The dashed NDX line is $1M held from the window start (price index, no dividends, no contributions) — a market-shape reference on a different basis. " +
+    (live ? "The plan just started, so there are few points yet — the curve grows with each monthly execution."
+          : "The dry run spans the chosen start through the latest data day.");
 
   buildStats(r, i0, live);
-  drawWealthChart("wealthChart", r, DB.sim, i0);
+  drawWealthChart("wealthChart", r, DB.sim, i0, animate);
   buildLedger(r);
 }
 
 function buildPlanBar(r){
   const invested = r.contributed, pending = Math.max(0, PLAN.budget - invested);
   const monthsDone = Math.min(r.ledger.length, PLAN.kMonths);
-  document.getElementById("planBar").innerHTML =
-    `<div style="width:${(invested/PLAN.budget*100).toFixed(2)}%;background:var(--s-sig)" title="已投入"></div>
-     <div style="flex:1;background:var(--grid)" title="待投入"></div>`;
+  const bar = document.getElementById("planBar");
+  bar.innerHTML =
+    `<div style="width:0;background:var(--acc)" title="Deployed"></div>
+     <div style="flex:1;background:var(--grid)" title="Pending"></div>`;
+  requestAnimationFrame(()=>{ bar.firstElementChild.style.width = (invested/PLAN.budget*100).toFixed(2)+"%"; });
   document.getElementById("planBarNote").textContent =
-    `已投入 ${fmtFull(invested)}（${(invested/PLAN.budget*100).toFixed(1)}%） · `+
-    `待投入 ${fmtFull(pending)} · 投入月进度 ${monthsDone} / ${PLAN.kMonths}`;
+    `Deployed ${fmtFull(invested)} (${(invested/PLAN.budget*100).toFixed(1)}%) · `+
+    `pending ${fmtFull(pending)} · contribution months ${monthsDone} / ${PLAN.kMonths}`;
 }
 
 function buildTracker(){
   const t = DB.tracker, f = t.flags;
   const lamp = (on, label, val) =>
     `<span style="display:inline-flex;align-items:center;gap:6px;margin-right:16px">
-      <span style="width:10px;height:10px;border-radius:50%;background:${on?"var(--s-sig)":"var(--grid)"};border:1px solid var(--border)"></span>
+      <span class="lamp${on?" on":""}" style="${on?"":"background:var(--grid)"}"></span>
       <span style="font-size:13px;color:${on?"var(--ink-1)":"var(--ink-mut)"}">${label} ${val}</span></span>`;
   let action;
-  if(t.n_low>=2) action = "大底：本月投入+全部储备买入 TQQQ 杠杆袖";
-  else if(t.n_low===1) action = "小底：投入买 QQQ，储备 1/3 加投";
-  else if(f.crash) action = "急跌：卖出杠杆袖一半";
-  else if(f.expensive) action = "高估：本月投入存入储备仓";
-  else if(f.overheated) action = "正常定投；若过热已连续 6 个月则减仓杠杆袖 1/12";
-  else action = "正常定投 QQQ + 储备滴灌";
+  if(t.n_low>=2) action = "Deep bottom: contribution + the full reserve buys the TQQQ sleeve";
+  else if(t.n_low===1) action = "Mild bottom: contribution buys QQQ, plus ⅓ of the reserve";
+  else if(f.crash) action = "Crash: sell half the sleeve";
+  else if(f.expensive) action = "Expensive: this month’s contribution goes to the reserve";
+  else if(f.overheated) action = "Normal DCA; trim the sleeve 1/12 after 6 consecutive overheated months";
+  else action = "Normal DCA into QQQ plus reserve drip";
   document.getElementById("trackerCard").innerHTML = `
-    <b>决策日 ${t.decision_day}</b> <span class="note">数据截至 ${t.as_of} · 每交易日自动更新</span>
+    <b>Decision day ${t.decision_day}</b> <span class="note" style="margin:0">data through ${t.as_of} · refreshed every trading day</span>
     <div style="margin-top:10px">
-      ${lamp(f.cape_cheap, "估值便宜", `CAPE分位 ${(t.cape_pct*100).toFixed(0)}%（阈值<25%）`)}
-      ${lamp(f.dd_deep, "深度回撤", `${(t.dd2y*100).toFixed(1)}%（阈值<-20%）`)}
-      ${lamp(f.vix_panic, "极度恐慌", `VIX ${t.vix5.toFixed(1)}（阈值>40）`)}
+      ${lamp(f.cape_cheap, "Valuation cheap", `— CAPE pct ${(t.cape_pct*100).toFixed(0)}% (needs <25%)`)}
+      ${lamp(f.dd_deep, "Deep drawdown", `— ${(t.dd2y*100).toFixed(1)}% (needs <−20%)`)}
+      ${lamp(f.vix_panic, "Panic", `— VIX ${t.vix5.toFixed(1)} (needs >40)`)}
     </div>
     <div style="margin-top:8px" class="note">
-      亮灯数 n = ${t.n_low} · 急跌${f.crash?"⚠️":"无"} · 高估${f.expensive?"是":"否"} · 过热${f.overheated?"是":"否"}</div>
-    <div style="margin-top:8px;font-size:14px"><b>本月动作：</b>${action}</div>`;
+      Signals lit: n = ${t.n_low} · crash ${f.crash?"⚠":"no"} · expensive ${f.expensive?"yes":"no"} · overheated ${f.overheated?"yes":"no"}</div>
+    <div style="margin-top:8px;font-size:14px"><b>This month’s action:</b> ${action}</div>`;
 }
 
 function buildStats(r, i0, live){
@@ -284,44 +409,44 @@ function buildStats(r, i0, live){
   const irrQ = isFinite(r.benchWealthIrr) ? pct(r.benchWealthIrr) : "—";
   const yrs = (r.wealth.length-1)/12;
   document.getElementById("statTiles").innerHTML = [
-    [live ? "总财富" : "期末总财富（推演）", fmtFull(W), `同现金流 QQQ 对照：${fmtFull(Wq)}`],
-    ["累计收益（总财富 − 总预算）", fmtSign(gain)+`（${pct(gain/PLAN.budget,2)}）`, `QQQ 对照：${fmtSign(gainQ)}`],
-    ["XIRR（总财富口径）", irr, irr==="—" ? "窗口不足一个月，暂无年化" : `QQQ 对照：${irrQ}${yrs<1?"（窗口不足一年，年化意义有限）":`（${yrs.toFixed(1)} 年窗口）`}`],
-    ["最大回撤（月度）", pct(r.wealthMdd), `QQQ 对照：${pct(r.benchWealthMdd)}`],
-    ["相对 QQQ 终值", (W/Wq).toFixed(2)+"×", `同现金流对照，总财富口径`],
+    [live ? "Total wealth" : "Terminal wealth (dry run)", fmtFull(W), `QQQ, same flows: ${fmtFull(Wq)}`],
+    ["Cumulative gain (wealth − budget)", fmtSign(gain)+` (${pct(gain/PLAN.budget,2)})`, `QQQ benchmark: ${fmtSign(gainQ)}`],
+    ["XIRR (total-wealth basis)", irr, irr==="—" ? "window under a month — no annualization yet" : `QQQ benchmark: ${irrQ}${yrs<1?" (window under a year — annualization means little)":` (${yrs.toFixed(1)}-year window)`}`],
+    ["Max drawdown (monthly)", pct(r.wealthMdd), `QQQ benchmark: ${pct(r.benchWealthMdd)}`],
+    ["vs QQQ terminal", (W/Wq).toFixed(2)+"×", `same cash flows, total-wealth basis`],
   ].map(x=>`<div class="tile"><div class="k">${x[0]}</div><div class="v">${x[1]}</div><div class="d">${x[2]}</div></div>`).join("");
 
   const a = r.alloc, pool = r.pool[r.pool.length-1];
   const segs = [[a.qqq,"var(--s-qqq)","QQQ"],[a.tqqq,"var(--s-tqqq)","TQQQ"],
-                [a.reserve,"var(--s-sig)","储备"],[pool,"var(--grid)","场外现金"]];
+                [a.reserve,"var(--s-sig)","Reserve"],[pool,"var(--grid)","Off-portfolio cash"]];
   const seg = (v,c,l)=> v/W<0.004 ? "" :
     `<div style="width:${(v/W*100).toFixed(1)}%;background:${c};height:100%" title="${l} ${pct(v/W,0)}"></div>`;
   document.getElementById("alloc").innerHTML = `
-    <div style="font-size:13px;color:var(--ink-2);margin-bottom:6px">当前配置（占总财富）：
+    <div style="font-size:13px;color:var(--ink-2);margin-bottom:6px">Current allocation (share of total wealth):
       ${segs.map(s=>`${s[2]} <b>${pct(s[0]/W,1)}</b>`).join(" · ")}</div>
     <div style="display:flex;height:14px;border-radius:7px;overflow:hidden;border:1px solid var(--border)">
       ${segs.map(s=>seg(...s)).join("")}</div>`;
   document.getElementById("statNote").textContent =
-    `口径：数值按最近决策日（${DB.sim.months[DB.sim.months.length-1]}）收盘价计算；`+
-    `总财富 = 策略组合（QQQ + TQQQ + 储备）+ 场外现金池；`+
-    `XIRR 按「$1,000,000 于 ${DB.sim.months[i0]} 一次性进入体系（含现金池）」的资金加权口径计算。`;
+    `Basis: values use closing prices as of the latest decision day (${DB.sim.months[DB.sim.months.length-1]}); `+
+    `total wealth = strategy portfolio (QQQ + TQQQ + reserve) + cash pool; `+
+    `XIRR treats the full $1,000,000 as entering the system (cash pool included) at ${DB.sim.months[i0]}.`;
 }
 
 function buildLedger(r){
   const rows = r.ledger.slice().reverse().map(e=>{
     const extra = [];
-    if(e.capOverflow>0) extra.push(`储备超限 ${fmtFull(e.capOverflow)} → QQQ`);
-    if(e.capSell>0) extra.push(`袖超限 ${fmtFull(e.capSell)} → QQQ`);
+    if(e.capOverflow>0) extra.push(`reserve over cap ${fmtFull(e.capOverflow)} → QQQ`);
+    if(e.capSell>0) extra.push(`sleeve over cap ${fmtFull(e.capSell)} → QQQ`);
     return `<tr><td>${DB.sim.months[e.i]}</td>
       <td class="act">${ACT[e.act]||e.act}${extra.map(x=>`<span class="badge">${x}</span>`).join("")}</td>
       <td>${e.m>0?fmtFull(e.m):"—"}</td>
       <td>${e.amt>0.5?fmtFull(e.amt):"—"}</td>
       <td>${fmtFull(e.V)}</td><td>${fmtFull(e.pool)}</td><td><b>${fmtFull(e.W)}</b></td></tr>`;
   });
-  document.querySelector("#ledger tbody").innerHTML = rows.join("");
+  document.querySelector("#ledgerTable tbody").innerHTML = rows.join("");
 }
 
-function drawWealthChart(contId, r, sim, i0){
+function drawWealthChart(contId, r, sim, i0, animate){
   const cont=document.getElementById(contId), tt=document.getElementById("tt");
   const n = r.wealth.length;
   const W=980,H=340,L=72,R=150,T=16,B=34;
@@ -332,7 +457,7 @@ function drawWealthChart(contId, r, sim, i0){
   const lo=Math.min(...all), hi=Math.max(...all);
   const x=i=>L+(W-L-R)*(n<2?0.5:i/(n-1));
   const y=v=>T+(H-T-B)*(1-(Math.log(v)-Math.log(lo))/(Math.log(hi)-Math.log(lo)||1));
-  let s=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="总财富走势">`;
+  let s=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Total wealth over time">`;
   const ticks = niceLogTicks(lo,hi);
   (ticks.length?ticks:[lo]).forEach(v=>{
     s+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)"/>
@@ -351,8 +476,8 @@ function drawWealthChart(contId, r, sim, i0){
     }
   }
   s+=`<line x1="${L}" x2="${W-R}" y1="${H-B}" y2="${H-B}" stroke="var(--axis)"/>`;
-  const series=[["动态凸性",r.wealth,"var(--s-sig)",""],["同现金流 QQQ",r.benchWealth,"var(--s-qqq)",""]];
-  if(ndxLine) series.push(["纳指 NDX",ndxLine,"var(--ink-mut)","5 4"]);
+  const series=[["Dynamic Convexity",r.wealth,"var(--s-sig)",""],["QQQ, same flows",r.benchWealth,"var(--s-qqq)",""]];
+  if(ndxLine) series.push(["NDX",ndxLine,"var(--ink-mut)","5 4"]);
   const ends=[];
   series.forEach(([label,vals,color,dash])=>{
     const pts=vals.map((v,i)=>`${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(" ");
@@ -367,6 +492,19 @@ function drawWealthChart(contId, r, sim, i0){
   s+=`<rect class="hit" x="${L}" y="${T}" width="${W-L-R}" height="${H-T-B}" fill="transparent"/>`;
   s+=`</svg>`;
   cont.innerHTML=s;
+  // dashed NDX line keeps its dasharray, so only animate the two solid series
+  if(animate && !REDUCED){
+    const solid = [...cont.querySelectorAll("polyline")].filter(pl=>!pl.getAttribute("stroke-dasharray"));
+    solid.forEach(pl=>{
+      const len = pl.getTotalLength();
+      pl.style.strokeDasharray = len;
+      pl.style.strokeDashoffset = len;
+      pl.getBoundingClientRect();
+      pl.style.transition = "stroke-dashoffset 1.1s cubic-bezier(.4,0,.2,1)";
+      pl.style.strokeDashoffset = "0";
+      pl.addEventListener("transitionend", ()=>{ pl.style.strokeDasharray = "none"; }, {once:true});
+    });
+  }
   const svg=cont.querySelector("svg"), hair=svg.querySelector(".xh"), hit=svg.querySelector(".hit");
   hit.addEventListener("mousemove",e=>{
     const pt=svg.createSVGPoint(); pt.x=e.clientX; pt.y=e.clientY;
@@ -375,10 +513,10 @@ function drawWealthChart(contId, r, sim, i0){
     hair.setAttribute("x1",x(i)); hair.setAttribute("x2",x(i)); hair.setAttribute("opacity",".6");
     tt.style.display="block";
     tt.innerHTML=`<div style="color:var(--ink-2);margin-bottom:4px">${sim.months[i0+i]}</div>
-      <div class="row"><span style="color:var(--s-sig)">动态凸性</span><b>${fmtFull(r.wealth[i])}</b></div>
+      <div class="row"><span style="color:var(--s-sig)">Dyn. Convexity</span><b>${fmtFull(r.wealth[i])}</b></div>
       <div class="row"><span style="color:var(--s-qqq)">QQQ</span><b>${fmtFull(r.benchWealth[i])}</b></div>`+
-      (ndxLine?`<div class="row"><span style="color:var(--ink-mut)">纳指 NDX</span><b>${fmtFull(ndxLine[i])}</b></div>`:"")+
-      `<div class="row"><span>其中现金池</span><b>${fmtFull(r.pool[i])}</b></div>`;
+      (ndxLine?`<div class="row"><span style="color:var(--ink-mut)">NDX</span><b>${fmtFull(ndxLine[i])}</b></div>`:"")+
+      `<div class="row"><span>of which cash pool</span><b>${fmtFull(r.pool[i])}</b></div>`;
     tt.style.left=Math.min(e.clientX+14,innerWidth-tt.offsetWidth-8)+"px";
     tt.style.top=(e.clientY+14)+"px";
   });
