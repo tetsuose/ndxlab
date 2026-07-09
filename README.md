@@ -3,7 +3,7 @@
 研究并量化验证投资纳指的各类策略：QQQ / TQQQ / SQQQ 定投、动态仓位框架、期权衍生策略。所有结论必须来自可复跑的回测代码。
 
 **展示站（每交易日自动更新）**：https://ndxlab.pages.dev
-主页是「动态凸性（TQQQ 袖）」策略下一个具体投资计划的实盘跟踪：总预算 $1M，2026-07-01 起首月 $200k + 此后 $13,300 × 60 个月，未投入预算按 3 个月国债利率吃息（场外现金池），含本月信号面板、逐月操作台账、总财富曲线与同现金流 QQQ 对照。研究内容（复现审计 / 期权矩阵 / 策略对比）在 [/research.html](https://ndxlab.pages.dev/research.html)。浏览器端状态机与 Python 引擎交叉验证（`backtest/test_sim_parity.py`）。数据管线：GitHub Actions（`.github/workflows/track.yml`）每交易日收盘后刷新数据 → 重算信号 → 回提仓库 → 部署 Cloudflare Pages。
+主页是「动态凸性（TQQQ 袖）」策略下一个具体投资计划的实盘跟踪（默认 $1M、2026-07-01 起首月投 20% + 此后按月分批，页面上可自定义总预算与起始月），未投入预算按 3 个月国债利率吃息（场外现金池），含本月信号面板、逐月操作台账、总财富曲线与同现金流 QQQ / 价格口径 NDX 对照。复现审计 / 期权矩阵 / 策略对比等研究内容见下方 `docs/`。浏览器端状态机与 Python 引擎交叉验证（`backtest/test_sim_parity.py`）。数据管线：GitHub Actions（`.github/workflows/track.yml`）每交易日收盘后刷新数据 → 重算信号 → 回提仓库 → 部署 Cloudflare Pages。
 
 ## 当前内容
 
