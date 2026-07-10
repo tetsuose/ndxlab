@@ -238,6 +238,10 @@ footer{margin-top:56px;color:var(--ink-mut);font-size:12px;border-top:1px solid 
       <span><i style="background:repeating-linear-gradient(90deg,var(--ink-mut) 0 4px,transparent 4px 7px)"></i>NDX price · shape only</span>
     </div>
     <div id="wealthChart"></div>
+    <div class="scrub" style="margin-top:12px">
+      <label for="chartStartSlider" style="font-size:12.5px;color:var(--ink-2)">Start month — <b id="chartStartLabel"></b></label>
+      <input type="range" id="chartStartSlider" min="0" step="1" aria-label="Start month">
+    </div>
     <div id="alloc" style="margin-top:14px"></div>
     <p class="note" id="chartNote"></p>
   </div>
@@ -343,12 +347,14 @@ function init(){
   buildTracker();
 
   const sl = document.getElementById("startSlider"), mi = document.getElementById("startInput"),
-        bi = document.getElementById("budgetInput");
+        bi = document.getElementById("budgetInput"), cs = document.getElementById("chartStartSlider");
   sl.max = MONTHS.length - 1;
+  cs.max = MONTHS.length - 1;
   mi.min = MONTHS[0].slice(0,7);
   mi.max = MONTHS[MONTHS.length-1].slice(0,7);
 
   sl.addEventListener("input", ()=>setStart(+sl.value, false));
+  cs.addEventListener("input", ()=>setStart(+cs.value, false));   // chart-bottom slider, linked to the controls
   mi.addEventListener("change", ()=>{ const k=IDX[mi.value]; if(k!=null) setStart(k, true); else mi.value=MONTHS[i0].slice(0,7); });
   bi.addEventListener("input", ()=>{ const v=+bi.value; if(v>=5e4 && v<=1e8){ budget=v; render(false); } });
   bi.addEventListener("change", ()=>{ budget=Math.min(1e8,Math.max(5e4,(+bi.value)||LIVE.budget)); bi.value=budget; render(true); });
@@ -363,10 +369,14 @@ function init(){
 
 function setStart(idx, animate){
   i0 = idx;
-  const sl = document.getElementById("startSlider");
-  sl.value = idx;
-  sl.setAttribute("aria-valuetext", MONTHS[idx].slice(0,7));   // announce the month, not the raw index
-  document.getElementById("startInput").value = MONTHS[idx].slice(0,7);
+  const mk = MONTHS[idx].slice(0,7);
+  ["startSlider","chartStartSlider"].forEach(id=>{               // both sliders stay in sync
+    const s = document.getElementById(id);
+    s.value = idx; s.setAttribute("aria-valuetext", mk);         // announce the month, not the raw index
+  });
+  document.getElementById("startInput").value = mk;
+  document.getElementById("startLabel").textContent = mk;
+  document.getElementById("chartStartLabel").textContent = mk;
   render(animate);
 }
 
