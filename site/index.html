@@ -89,9 +89,7 @@ input[type=range]{accent-color:var(--acc);width:100%}
 .pill:hover{border-color:var(--acc);color:var(--acc-deep)}
 .pill:active{transform:scale(.96)}
 .pill[hidden]{display:none}
-.pill.on{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
-.pill.on:hover{color:#fff}
-.mixrow{display:flex;gap:8px}
+.mixctrl{min-width:170px;display:flex;flex-direction:column;gap:7px}
 .deployed{margin-top:16px}
 .progress{display:flex;height:12px;border-radius:6px;overflow:hidden;border:1px solid var(--border);margin-top:8px}
 .progress>div{transition:width 1s cubic-bezier(.2,.7,.3,1)}
@@ -213,13 +211,9 @@ footer{margin-top:56px;color:var(--ink-mut);font-size:12px;border-top:1px solid 
         <label for="budgetInput">Total budget</label>
         <div class="money"><span>$</span><input id="budgetInput" type="number" min="50000" max="100000000" step="10000" value="1000000"></div>
       </div>
-      <div class="ctrl">
-        <label id="mixLbl">Equity weight</label>
-        <div class="mixrow" role="radiogroup" aria-labelledby="mixLbl">
-          <button class="pill" data-w="0.7">70 / 30</button>
-          <button class="pill on" data-w="0.75">75 / 25</button>
-          <button class="pill" data-w="0.8">80 / 20</button>
-        </div>
+      <div class="ctrl mixctrl">
+        <label for="mixSlider">Equity weight — <b id="mixVal">75 / 25</b></label>
+        <input type="range" id="mixSlider" min="40" max="100" step="5" value="75" aria-label="Equity weight percent">
       </div>
       <div class="ctrl">
         <label for="startInput">First decision day</label>
@@ -280,7 +274,7 @@ footer{margin-top:56px;color:var(--ink-mut);font-size:12px;border-top:1px solid 
       back to exactly 75/25 — <b>selling QQQ after it rises, buying QQQ after it falls</b>. That is the whole strategy.</p>
       <p class="lead" style="margin-top:10px">The equity weight is the only parameter, and it is a <b>drawdown-tolerance choice,
       not an optimization</b>: return-per-drawdown is nearly flat across 70–85% equity, so pick the mix whose worst
-      case you can actually hold (70/30 conservative · 75/25 the live plan · 80/20 aggressive).</p>
+      case you can actually hold — the slider spans 40/60 to 100/0; 75/25 is the live plan.</p>
       <p class="note"><b>Why this replaced the previous plan (2026-07):</b> deploying the whole budget at once beat
       spreading it over 60 months in about 4 of 5 historical windows, and at matched average exposure a mechanical
       cash buffer protected the worst cases better than the signal-driven reserve it replaces — the signals fired
@@ -328,7 +322,7 @@ const fmt$ = v => v >= 1e6 ? "$"+(v/1e6).toFixed(v>=1e7?1:2)+"M" : "$"+Math.roun
 const fmtFull = v => "$"+Math.round(v).toLocaleString("en-US");
 const fmtSign = v => (v>=0?"+":"−")+"$"+Math.round(Math.abs(v)).toLocaleString("en-US");
 const pct = (v,d=1) => (v*100).toFixed(d)+"%";
-const mixLabel = w => Math.round(w*100)+"/"+Math.round(100-w*100);
+const mixLabel = w => Math.round(w*100)+" / "+Math.round(100-w*100);
 const REDUCED = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const ACT = {
   DEPLOY:"Deploy: buy QQQ", BUY:"Rebalance: buy QQQ", SELL:"Rebalance: sell QQQ",
@@ -359,9 +353,11 @@ function init(){
   mi.addEventListener("change", ()=>{ const k=IDX[mi.value]; if(k!=null) setStart(k, true); else mi.value=MONTHS[i0].slice(0,7); });
   bi.addEventListener("input", ()=>{ const v=+bi.value; if(v>=5e4 && v<=1e8){ budget=v; render(false); } });
   bi.addEventListener("change", ()=>{ budget=Math.min(1e8,Math.max(5e4,(+bi.value)||LIVE.budget)); bi.value=budget; render(true); });
-  document.querySelectorAll(".mixrow .pill").forEach(b=>b.addEventListener("click", ()=>setMix(+b.dataset.w, true)));
+  const mx = document.getElementById("mixSlider");
+  mx.addEventListener("input", ()=>setMix(+mx.value/100, false));
+  mx.addEventListener("change", ()=>setMix(+mx.value/100, true));
   document.getElementById("resetBtn").addEventListener("click", ()=>{
-    budget=LIVE.budget; bi.value=LIVE.budget; setMix(LIVE.w, false); setStart(LIVE_IDX, true);
+    budget=LIVE.budget; bi.value=LIVE.budget; setMix(LIVE.w, false, true); setStart(LIVE_IDX, true);
   });
 
   setStart(0, true);         // default view = full-history dry run of the same spec
@@ -371,10 +367,13 @@ function init(){
   setupReveal();
 }
 
-function setMix(newW, rerender){
+function setMix(newW, animate, skipRender){
   w = newW;
-  document.querySelectorAll(".mixrow .pill").forEach(b=>b.classList.toggle("on", +b.dataset.w === w));
-  if(rerender) render(true);
+  const mx = document.getElementById("mixSlider");
+  mx.value = Math.round(w*100);
+  mx.setAttribute("aria-valuetext", mixLabel(w));
+  document.getElementById("mixVal").textContent = mixLabel(w);
+  if(!skipRender) render(animate);
 }
 
 function setStart(idx, animate){
