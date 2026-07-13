@@ -103,6 +103,38 @@ def shares_path_value(df: pd.DataFrame, days: pd.DatetimeIndex, px: pd.Series,
 
 # ---------------------------------------------------------------------------
 
+def constant_mix(df: pd.DataFrame, start: str, end: str, w: float = 0.75,
+                 budget: float = 1_000_000.0, name: str | None = None) -> Result:
+    """Lump-sum constant mix — the live plan since 2026-07.
+
+    Deploy `w` of the budget into QQQ on the first decision day, keep the
+    rest in cash earning the 3M T-bill daily, and rebalance back to the
+    target weight on every decision day. No signals, no schedule.
+    """
+    from data import decision_days
+
+    days = decision_days(df, start, end)
+    dayset = set(days)
+    idx = df.index[(df.index >= days[0]) & (df.index <= pd.Timestamp(end))]
+
+    q_sh = w * budget / float(df.at[days[0], "qqq"])
+    cash = (1 - w) * budget
+    values = pd.Series(0.0, index=idx)
+    for d in idx:
+        if d != days[0]:
+            cash *= (1.0 + float(df.at[d, "tbill"])) ** (1 / 252)
+        px = float(df.at[d, "qqq"])
+        v = q_sh * px + cash
+        if d in dayset and d != days[0]:
+            q_sh = w * v / px
+            cash = (1 - w) * v
+        values.loc[d] = v
+    return Result(name or f"CM {int(round(w * 100))}/{int(round(100 - w * 100))}",
+                  start, values, [(days[0], -budget)])
+
+
+# ---------------------------------------------------------------------------
+
 @dataclass
 class Params:
     monthly: float = 10_000.0

@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ndxlab — Dynamic Convexity, a rules-only Nasdaq plan tracked live</title>
-<meta name="description" content="A rules-based Nasdaq plan executed mechanically once a month and tracked in public. Set your own budget and start date to model it.">
+<title>ndxlab — a 75/25 Nasdaq plan, rebalanced monthly, tracked live</title>
+<meta name="description" content="A fixed-mix Nasdaq plan — 75% QQQ, 25% T-bills — rebalanced mechanically once a month and tracked in public. Set your own budget, start date and mix to model it.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>📈</text></svg>">
 <style>
 :root{
@@ -89,6 +89,9 @@ input[type=range]{accent-color:var(--acc);width:100%}
 .pill:hover{border-color:var(--acc);color:var(--acc-deep)}
 .pill:active{transform:scale(.96)}
 .pill[hidden]{display:none}
+.pill.on{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+.pill.on:hover{color:#fff}
+.mixrow{display:flex;gap:8px}
 .deployed{margin-top:16px}
 .progress{display:flex;height:12px;border-radius:6px;overflow:hidden;border:1px solid var(--border);margin-top:8px}
 .progress>div{transition:width 1s cubic-bezier(.2,.7,.3,1)}
@@ -197,17 +200,26 @@ footer{margin-top:56px;color:var(--ink-mut);font-size:12px;border-top:1px solid 
   <section class="hero">
     <div class="eyebrow">Rules-based investing · tracked in public</div>
     <h1>A rules-only Nasdaq plan, tracked live.</h1>
-    <p class="sub">One mechanical execution on the first trading day of each month — no discretion, ever.
-    Set your own budget and start date below to model it. Data through <span id="asOf"></span>, refreshed daily.</p>
+    <p class="sub">75% QQQ, 25% T-bills, one mechanical rebalance on the first trading day of each month —
+    no signals, no discretion, ever. Set your own budget, start date and mix below to model it.
+    Data through <span id="asOf"></span>, refreshed daily.</p>
   </section>
 
   <div class="eyebrow2 reveal">Design your plan</div>
-  <h2 id="plan" class="reveal">Budget &amp; start</h2>
+  <h2 id="plan" class="reveal">Budget, start &amp; mix</h2>
   <div class="card reveal">
     <div class="controls">
       <div class="ctrl">
         <label for="budgetInput">Total budget</label>
         <div class="money"><span>$</span><input id="budgetInput" type="number" min="50000" max="100000000" step="10000" value="1000000"></div>
+      </div>
+      <div class="ctrl">
+        <label id="mixLbl">Equity weight</label>
+        <div class="mixrow" role="radiogroup" aria-labelledby="mixLbl">
+          <button class="pill" data-w="0.7">70 / 30</button>
+          <button class="pill on" data-w="0.75">75 / 25</button>
+          <button class="pill" data-w="0.8">80 / 20</button>
+        </div>
       </div>
       <div class="ctrl">
         <label for="startInput">First decision day</label>
@@ -227,7 +239,7 @@ footer{margin-top:56px;color:var(--ink-mut);font-size:12px;border-top:1px solid 
   </div>
 
   <div class="eyebrow2 reveal">The live heartbeat</div>
-  <h2 id="now" class="reveal">This month’s signal</h2>
+  <h2 id="now" class="reveal">This month’s action</h2>
   <div class="card reveal" id="trackerCard"></div>
 
   <div class="eyebrow2 reveal">The outcome</div>
@@ -236,7 +248,7 @@ footer{margin-top:56px;color:var(--ink-mut);font-size:12px;border-top:1px solid 
   <div class="card chartbox reveal" style="margin-top:12px">
     <div class="legend">
       <span><i style="background:var(--s-sig)"></i>The plan</span>
-      <span><i style="background:var(--s-qqq)"></i>Same cash → QQQ</span>
+      <span><i style="background:var(--s-qqq)"></i>Same budget → 100% QQQ</span>
       <span><i style="background:repeating-linear-gradient(90deg,var(--ink-mut) 0 4px,transparent 4px 7px)"></i>NDX price · shape only</span>
     </div>
     <div id="wealthChart"></div>
@@ -253,58 +265,56 @@ footer{margin-top:56px;color:var(--ink-mut);font-size:12px;border-top:1px solid 
   <div class="card reveal" style="overflow-x:auto">
     <div style="max-height:400px;overflow-y:auto" tabindex="0" role="region" aria-label="Monthly ledger, scrollable">
       <table id="ledgerTable">
-        <thead><tr><th>Decision day</th><th>Action</th><th>Contribution</th><th>Portfolio</th><th>Cash pool</th><th>Total wealth</th></tr></thead>
+        <thead><tr><th>Decision day</th><th>Action</th><th>Trade</th><th>QQQ</th><th>Cash</th><th>Total wealth</th></tr></thead>
         <tbody></tbody>
       </table>
     </div>
-    <p class="note">One row per decision day, newest first. Contributions stop after the plan’s 61st month; the strategy keeps running.</p>
+    <p class="note">One row per decision day, newest first. The only trade is the monthly rebalance back to the target mix.</p>
   </div>
 
   <details class="block reveal" id="rules">
-    <summary><span class="t">How the rules work</span><span class="hint">3 signals → 6 branches → 2 caps, all fixed in advance</span></summary>
+    <summary><span class="t">How the rules work</span><span class="hint">one target mix, one monthly action, zero discretion</span></summary>
     <div class="body">
-      <p class="lead"><b>Three signals</b>, read on the first trading day of each month from data through the prior close (no lookahead):
-      valuation cheap (CAPE below its 25th 30-year percentile) · deep drawdown (NDX &gt;20% below its 2-year high) · panic (5-day VIX &gt; 40).</p>
-      <table>
-        <thead><tr><th>Condition</th><th style="text-align:left">Action</th></tr></thead>
-        <tbody>
-          <tr><td>n ≥ 2 — deep bottom</td><td class="act">Contribution + <b>the full reserve</b> buys the TQQQ sleeve</td></tr>
-          <tr><td>n = 1 — mild bottom</td><td class="act">Contribution buys QQQ, plus <b>⅓ of the reserve</b></td></tr>
-          <tr><td>25-day crash &gt; 12%</td><td class="act">Sell <b>half the sleeve</b> into the reserve; buy QQQ</td></tr>
-          <tr><td>Expensive</td><td class="act">Contribution <b>goes to the reserve</b>; no equity buy</td></tr>
-          <tr><td>Overheated ≥ 6 months</td><td class="act">Trim the sleeve <b>1/12</b> into the reserve; buy QQQ</td></tr>
-          <tr><td>Otherwise</td><td class="act">Normal DCA: buy QQQ + <b>1/6 of the reserve</b></td></tr>
-        </tbody>
-      </table>
-      <p class="note"><b>Two hard caps:</b> reserve ≤ 30% of the portfolio; TQQQ sleeve ≤ 40% (checked every 6 months).
-      The undeployed budget sits in an off-portfolio cash pool earning the 3-month T-bill rate.</p>
+      <p class="lead">On the first decision day, <b>75% of the budget buys QQQ</b>; the other 25% sits in cash
+      earning the 3-month T-bill rate. On the first trading day of every month after that, the portfolio trades
+      back to exactly 75/25 — <b>selling QQQ after it rises, buying QQQ after it falls</b>. That is the whole strategy.</p>
+      <p class="lead" style="margin-top:10px">The equity weight is the only parameter, and it is a <b>drawdown-tolerance choice,
+      not an optimization</b>: return-per-drawdown is nearly flat across 70–85% equity, so pick the mix whose worst
+      case you can actually hold (70/30 conservative · 75/25 the live plan · 80/20 aggressive).</p>
+      <p class="note"><b>Why this replaced the previous plan (2026-07):</b> deploying the whole budget at once beat
+      spreading it over 60 months in about 4 of 5 historical windows, and at matched average exposure a mechanical
+      cash buffer protected the worst cases better than the signal-driven reserve it replaces — the signals fired
+      at a real bottom exactly once in 27 years (2008-11 … 2009-04) and spent the reserve mid-crash in 2000–2002.</p>
     </div>
   </details>
 
   <details class="block reveal">
-    <summary><span class="t">The honest caveats</span><span class="hint">the edge rests on one crisis — read before copying this</span></summary>
+    <summary><span class="t">The honest caveats</span><span class="hint">what this plan does not protect — read before copying it</span></summary>
     <div class="body">
       <ul class="findings" style="padding-left:20px">
-        <li><b>The edge comes almost entirely from one crisis.</b> The deep-bottom detector fired only from
-          2008-11 to 2009-04 across 2000–2026. Effectively n = 1.</li>
-        <li><b>Crisis-free windows slightly lose to QQQ.</b> Same spec from 2000 / 2005 / 2010 / 2015 / 2020 ends at
-          1.04× / 3.30× / 1.00× / 0.92× / 0.99× same-cash-flow QQQ. Once contributions end, the drip drains the
-          reserve — a late crisis can’t be caught. The plan’s crisis-alpha window is roughly 2026–2033.</li>
-        <li><b>The Calmar edge is threshold-sensitive.</b> Loosening −20% to −18% catches April 2020 but rides
-          TQQQ into the 2022 bear — Calmar falls from 0.68 to 0.58, below plain DCA QQQ’s 0.61.</li>
-        <li><b>Exit rules are weaker than entry rules.</b> In a multi-year grind, n ≥ 1 locks out both sell branches,
-          so the sleeve just rides it down — the 2000–2002 shape. A known, unresolved tension.</li>
+        <li><b>Single-index concentration is the unhedged tail.</b> The equity side is 100% Nasdaq-100. A Japan-1989-style
+          multi-decade stagnation is not fixed by rebalancing, by schedules, or by signals — only by diversification,
+          which this plan deliberately does not do. That is a conscious bet, stated here so it stays conscious.</li>
+        <li><b>The cash buffer is bounded insurance, not a floor.</b> At 75/25 the typical 5-year max drawdown is
+          about −27%, and the worst-5%-of-starts drawdown is about −68% (NDX history, 1999–2026). Rebalancing
+          buys into crashes; it does not stop them.</li>
+        <li><b>The evidence is one historical path.</b> Overlapping backtest windows on a 40-year sample in which the
+          Nasdaq drifted up ~10%+ a year. “Deploy at once beats spreading” is conditional on that drift continuing.</li>
+        <li><b>Rebalancing sells winners.</b> Taxes and trading frictions are not modeled; in a taxable account the
+          monthly sell leg has a real cost.</li>
         <li><b>Monthly granularity.</b> Curves and drawdowns use one point per decision day; true intraday drawdowns run deeper.</li>
-        <li><b>A backtest is not the future.</b> This is public tracking of personal research — not investment advice.
-          Leveraged-ETF drawdowns are real.</li>
+        <li><b>Contract history.</b> 2026-07: the original signal-driven plan (three signals, TQQQ sleeve, 20% + 60-month
+          schedule) was retired after a lump-sum re-test and replaced by this constant mix. The old spec lives on in the
+          repo’s research log and git history.</li>
+        <li><b>A backtest is not the future.</b> This is public tracking of personal research — not investment advice.</li>
       </ul>
     </div>
   </details>
 
   <footer>
     Data: Yahoo Finance (dividend-adjusted) · CBOE VIX · FRED DGS3MO · multpl.com CAPE (Shiller, an S&amp;P 500 proxy).
-    TQQQ before 2010-02 is synthetic (3× NDX daily returns minus financing drag). Signals use only data through the
-    prior close. The browser state machine is cross-checked month by month against the Python engine (relative error &lt; 2e-3).<br><br>
+    The signal panel is observational only and uses data through the prior close. The browser simulator is
+    cross-checked month by month against the Python engine (relative error &lt; 2e-3).<br><br>
     <b>Not investment advice.</b>
   </footer>
 </div>
@@ -313,33 +323,22 @@ footer{margin-top:56px;color:var(--ink-mut);font-size:12px;border-top:1px solid 
 
 <script src="sim.js"></script>
 <script>
-const LIVE = { start: "2026-07-01", budget: 1_000_000 };
+const LIVE = { start: "2026-07-01", budget: 1_000_000, w: 0.75 };
 const fmt$ = v => v >= 1e6 ? "$"+(v/1e6).toFixed(v>=1e7?1:2)+"M" : "$"+Math.round(v/1e3)+"k";
 const fmtFull = v => "$"+Math.round(v).toLocaleString("en-US");
 const fmtSign = v => (v>=0?"+":"−")+"$"+Math.round(Math.abs(v)).toLocaleString("en-US");
 const pct = (v,d=1) => (v*100).toFixed(d)+"%";
+const mixLabel = w => Math.round(w*100)+"/"+Math.round(100-w*100);
 const REDUCED = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const ACT = {
-  BOTTOM:"Deep bottom: contribution + full reserve → TQQQ", MILD:"Mild bottom: buy QQQ + ⅓ reserve",
-  CRASH:"Crash: sell half the sleeve → reserve", EXPENSIVE:"Expensive: contribution → reserve",
-  OVERHEAT:"Overheated: trim sleeve 1/12 → reserve", NORMAL:"Normal DCA: buy QQQ + reserve drip",
+  DEPLOY:"Deploy: buy QQQ", BUY:"Rebalance: buy QQQ", SELL:"Rebalance: sell QQQ",
 };
-let DB, MONTHS, IDX = {}, LIVE_IDX, i0, budget = LIVE.budget, lastR = null;
+let DB, MONTHS, IDX = {}, LIVE_IDX, i0, budget = LIVE.budget, w = LIVE.w, lastR = null;
 
 fetch("data.json").then(r=>r.json()).then(d=>{ DB=d; init(); })
   .catch(e=>{ console.error(e);
     document.getElementById("trackerCard").innerHTML =
       "<b>Could not load data.json.</b> The tracker is temporarily unavailable — please retry shortly."; });
-
-// first-month lump is 20% of budget; the remaining 80% spreads over 60 more
-// months, flooring the monthly to $100 and folding the remainder into the last
-// month so contributions total EXACTLY the budget (verified in node).
-function makePlan(b){
-  const monthly = Math.max(0, Math.floor(0.8*b/60/100)*100);
-  const initial = 0.2*b - monthly;              // first month = initial+monthly = 20% of b
-  const kMonths = 61, lastExtra = b - initial - monthly*kMonths;
-  return { monthly, initial, kMonths, lastExtra, firstMonth: initial+monthly };
-}
 
 function init(){
   MONTHS = DB.sim.months;
@@ -360,15 +359,22 @@ function init(){
   mi.addEventListener("change", ()=>{ const k=IDX[mi.value]; if(k!=null) setStart(k, true); else mi.value=MONTHS[i0].slice(0,7); });
   bi.addEventListener("input", ()=>{ const v=+bi.value; if(v>=5e4 && v<=1e8){ budget=v; render(false); } });
   bi.addEventListener("change", ()=>{ budget=Math.min(1e8,Math.max(5e4,(+bi.value)||LIVE.budget)); bi.value=budget; render(true); });
+  document.querySelectorAll(".mixrow .pill").forEach(b=>b.addEventListener("click", ()=>setMix(+b.dataset.w, true)));
   document.getElementById("resetBtn").addEventListener("click", ()=>{
-    budget=LIVE.budget; bi.value=LIVE.budget; setStart(LIVE_IDX, true);
+    budget=LIVE.budget; bi.value=LIVE.budget; setMix(LIVE.w, false); setStart(LIVE_IDX, true);
   });
 
   setStart(0, true);         // default view = full-history dry run of the same spec
-  buildLiveBar();            // the real live plan's deployment (fixed, independent of the knobs)
+  buildLiveBar();            // the real live plan's state (fixed, independent of the knobs)
   let rt;                    // re-fit the chart geometry when the viewport crosses the mobile breakpoint (rotation)
   addEventListener("resize", ()=>{ clearTimeout(rt); rt=setTimeout(()=>{ if(lastR) drawWealthChart(lastR, i0, false); }, 160); });
   setupReveal();
+}
+
+function setMix(newW, rerender){
+  w = newW;
+  document.querySelectorAll(".mixrow .pill").forEach(b=>b.classList.toggle("on", +b.dataset.w === w));
+  if(rerender) render(true);
 }
 
 function setStart(idx, animate){
@@ -385,20 +391,18 @@ function setStart(idx, animate){
 }
 
 function render(animate){
-  const p = makePlan(budget);
-  const r = ndxSim.runSim(DB.sim, i0, p.monthly, p.initial,
-    {kMonths:p.kMonths, lastExtra:p.lastExtra, budget});
-  const live = (i0 === LIVE_IDX && budget === LIVE.budget);
+  const r = ndxSim.runSim(DB.sim, i0, budget, w);
+  const live = (i0 === LIVE_IDX && budget === LIVE.budget && w === LIVE.w);
 
   document.getElementById("startLabel").textContent = MONTHS[i0].slice(0,7);
   document.getElementById("resetBtn").hidden = live;
   const tag = document.getElementById("wealthTag");
   tag.hidden = live; tag.textContent = live ? "" : "backtest · from "+MONTHS[i0].slice(0,7);
   document.getElementById("planNote").innerHTML =
-    `First month deploys <b>${fmtFull(p.firstMonth)}</b> (20% of budget), then <b>${fmtFull(p.monthly)}/mo</b> for 60 months → `+
-    `<b>${fmtFull(budget)}</b> total over 5 years. ` +
+    `Day one buys <b>${fmtFull(w*budget)}</b> of QQQ (${Math.round(w*100)}% of budget); <b>${fmtFull((1-w)*budget)}</b> stays in T-bills. `+
+    `Every month after that trades back to exactly <b>${mixLabel(w)}</b> — nothing else, ever. ` +
     (live ? "<b style='color:var(--acc-deep)'>● This is the live plan.</b>"
-          : `You’re modeling a start of ${MONTHS[i0].slice(0,7)} — the live plan is $1M from 2026-07.`);
+          : `You’re modeling ${mixLabel(w)} from ${MONTHS[i0].slice(0,7)} — the live plan is $1M at 75/25 from 2026-07.`);
 
   lastR = r;
   buildStats(r, live);
@@ -407,15 +411,15 @@ function render(animate){
 }
 
 function buildLiveBar(){
-  const p = makePlan(LIVE.budget);
-  const r = ndxSim.runSim(DB.sim, LIVE_IDX, p.monthly, p.initial,
-    {kMonths:p.kMonths, lastExtra:p.lastExtra, budget:LIVE.budget});
-  const invested = r.contributed, months = Math.min(r.ledger.length, p.kMonths);
+  const r = ndxSim.runSim(DB.sim, LIVE_IDX, LIVE.budget, LIVE.w);
+  const last = r.ledger[r.ledger.length-1];
+  const eqShare = last.q / last.V;
   const bar = document.getElementById("planBar");
   bar.innerHTML = `<div style="width:0;background:var(--acc)"></div><div style="flex:1;background:var(--grid)"></div>`;
-  requestAnimationFrame(()=>{ bar.firstElementChild.style.width = (invested/LIVE.budget*100).toFixed(2)+"%"; });
+  requestAnimationFrame(()=>{ bar.firstElementChild.style.width = (eqShare*100).toFixed(2)+"%"; });
   document.getElementById("deployLbl").innerHTML =
-    `<b>Live plan progress</b> — deployed ${fmtFull(invested)} of ${fmtFull(LIVE.budget)} · contribution month ${months} of ${p.kMonths}`;
+    `<b>Live plan</b> — ${fmtFull(LIVE.budget)} deployed ${LIVE.start.slice(0,7)} at ${mixLabel(LIVE.w)} · `+
+    `today QQQ ${pct(eqShare)} · cash ${pct(1-eqShare)} · month ${r.ledger.length} of the plan`;
 }
 
 function setupReveal(){
@@ -429,39 +433,33 @@ function setupReveal(){
 function buildTracker(){
   const t = DB.tracker, f = t.flags;
   const lamp = (on, label, val) =>
-    `<span role="group" aria-label="${label} signal ${on?"triggered":"not triggered"}, ${val}"><span class="lamp${on?" on":""}" aria-hidden="true"></span><span style="color:${on?"var(--ink-1)":"var(--ink-mut)"}">${label} <span style="color:var(--ink-mut)">${val}</span></span></span>`;
-  let action;
-  if(t.n_low>=2) action = "Deep bottom — contribution + the full reserve buys the TQQQ sleeve";
-  else if(t.n_low===1) action = "Mild bottom — contribution buys QQQ, plus ⅓ of the reserve";
-  else if(f.crash) action = "Crash — sell half the sleeve";
-  else if(f.expensive) action = "Expensive — this month’s contribution goes to the reserve";
-  else if(f.overheated) action = "Normal DCA — the sleeve trims 1/12 only after 6 straight overheated months";
-  else action = "Normal DCA into QQQ, plus reserve drip";
+    `<span role="group" aria-label="${label} signal ${on?"on":"off"}, ${val}"><span class="lamp${on?" on":""}" aria-hidden="true"></span><span style="color:${on?"var(--ink-1)":"var(--ink-mut)"}">${label} <span style="color:var(--ink-mut)">${val}</span></span></span>`;
   document.getElementById("trackerCard").innerHTML = `
     <div style="font-size:13px;color:var(--ink-mut)">Decision day <b style="color:var(--ink-2)">${t.decision_day}</b> · data through ${t.as_of} · refreshed every trading day</div>
+    <div class="action"><div class="lbl">This month’s action</div>
+      <div class="txt">Rebalance to ${mixLabel(LIVE.w)} on the first trading day — mechanical, unconditional.</div></div>
     <div class="lampline">
-      ${lamp(f.cape_cheap, "Valuation cheap", `CAPE pct ${(t.cape_pct*100).toFixed(0)}% (needs <25%)`)}
-      ${lamp(f.dd_deep, "Deep drawdown", `${(t.dd2y*100).toFixed(1)}% (needs <−20%)`)}
-      ${lamp(f.vix_panic, "Panic", `VIX ${t.vix5.toFixed(1)} (needs >40)`)}
+      ${lamp(f.cape_cheap, "Valuation cheap", `CAPE pct ${(t.cape_pct*100).toFixed(0)}%`)}
+      ${lamp(f.dd_deep, "Deep drawdown", `${(t.dd2y*100).toFixed(1)}% vs 2y high`)}
+      ${lamp(f.vix_panic, "Panic", `VIX ${t.vix5.toFixed(1)}`)}
     </div>
-    <div class="action"><div class="lbl">This month’s action</div><div class="txt">${action}</div></div>`;
+    <p class="note">The three market lamps are kept for observation only — since 2026-07 they do not move money.</p>`;
 }
 
 function buildStats(r, live){
-  const W = r.wealthTerminal, Wq = r.benchWealthTerminal;
+  const W = r.terminal, Wq = r.benchTerminal;
   const gain = W - budget;
-  const irr = isFinite(r.wealthIrr) ? pct(r.wealthIrr) : "—";
-  const irrQ = isFinite(r.benchWealthIrr) ? pct(r.benchWealthIrr) : "—";
+  const irr = isFinite(r.irr) ? pct(r.irr) : "—";
+  const irrQ = isFinite(r.benchIrr) ? pct(r.benchIrr) : "—";
   document.getElementById("statTiles").innerHTML = [
-    ["Total wealth", fmtFull(W), `QQQ, same cash: ${fmtFull(Wq)}`, true],
+    ["Total wealth", fmtFull(W), `100% QQQ, same budget: ${fmtFull(Wq)}`, true],
     ["vs QQQ", (W/Wq).toFixed(2)+"×", `gain ${fmtSign(gain)}`, false],
     ["Annualized (XIRR)", irr, irr==="—" ? "window under a month" : `QQQ: ${irrQ}`, false],
-    ["Max drawdown", pct(r.wealthMdd), `QQQ: ${pct(r.benchWealthMdd)}`, false],
+    ["Max drawdown", pct(r.mdd), `QQQ: ${pct(r.benchMdd)}`, false],
   ].map(x=>`<div class="tile${x[3]?" hero-tile":""}"><div class="k">${x[0]}</div><div class="v">${x[1]}</div><div class="d">${x[2]}</div></div>`).join("");
 
-  const a = r.alloc, pool = r.pool[r.pool.length-1];
-  const segs = [[a.qqq,"var(--s-qqq)","QQQ"],[a.tqqq,"var(--s-tqqq)","TQQQ"],
-                [a.reserve,"var(--s-sig)","Reserve"],[pool,"var(--grid)","Cash pool"]];
+  const a = r.alloc;
+  const segs = [[a.qqq,"var(--s-qqq)","QQQ"],[a.cash,"var(--grid)","Cash"]];
   const seg = (v,c,l)=> v/W<0.004 ? "" :
     `<div style="width:${(v/W*100).toFixed(1)}%;background:${c};height:100%;transition:width .5s ease" title="${l} ${pct(v/W,0)}"></div>`;
   document.getElementById("alloc").innerHTML = `
@@ -472,27 +470,24 @@ function buildStats(r, live){
 }
 
 function buildLedger(r){
-  document.querySelector("#ledgerTable tbody").innerHTML = r.ledger.slice().reverse().map(e=>{
-    const extra = [];
-    if(e.capOverflow>0) extra.push(`reserve over cap → QQQ`);
-    if(e.capSell>0) extra.push(`sleeve over cap → QQQ`);
-    return `<tr><td>${MONTHS[e.i]}</td>
-      <td class="act">${ACT[e.act]||e.act}${extra.map(x=>`<span class="badge">${x}</span>`).join("")}</td>
-      <td>${e.m>0?fmtFull(e.m):"—"}</td>
-      <td>${fmtFull(e.V)}</td><td>${fmtFull(e.pool)}</td><td><b>${fmtFull(e.W)}</b></td></tr>`;
-  }).join("");
+  document.querySelector("#ledgerTable tbody").innerHTML = r.ledger.slice().reverse().map(e=>
+    `<tr><td>${MONTHS[e.i]}</td>
+      <td class="act">${ACT[e.act]||e.act}</td>
+      <td>${fmtFull(e.amt)}</td>
+      <td>${fmtFull(e.q)}</td><td>${fmtFull(e.cash)}</td><td><b>${fmtFull(e.V)}</b></td></tr>`
+  ).join("");
 }
 
 function drawWealthChart(r, i0, animate){
   const cont=document.getElementById("wealthChart"), tt=document.getElementById("tt");
-  const n = r.wealth.length;
+  const n = r.vals.length;
   // portrait phones: a narrow, taller viewBox with bigger relative fonts fits one
   // screen (no horizontal scroll) and stays legible; wide screens keep the roomy layout.
   const mob = window.innerWidth <= 560;
   const W = mob?372:980, H = mob?300:340,
         L = mob?54:70, R = mob?12:132, T = mob?12:16, B = mob?28:34, fs = mob?13:11;
-  const ndxLine = DB.sim.ndx ? r.wealth.map((_,i)=> r.wealth[0]*DB.sim.ndx[i0+i]/DB.sim.ndx[i0]) : null;
-  const all = r.wealth.concat(r.benchWealth, ndxLine||[]).filter(v=>v>0);
+  const ndxLine = DB.sim.ndx ? r.vals.map((_,i)=> r.vals[0]*DB.sim.ndx[i0+i]/DB.sim.ndx[i0]) : null;
+  const all = r.vals.concat(r.bench, ndxLine||[]).filter(v=>v>0);
   const lo=Math.min(...all), hi=Math.max(...all);
   const x=i=>L+(W-L-R)*(n<2?0.5:i/(n-1));
   const y=v=>T+(H-T-B)*(1-(Math.log(v)-Math.log(lo))/(Math.log(hi)-Math.log(lo)||1));
@@ -515,7 +510,7 @@ function drawWealthChart(r, i0, animate){
     }
   }
   s+=`<line x1="${L}" x2="${W-R}" y1="${H-B}" y2="${H-B}" stroke="var(--axis)"/>`;
-  const series=[["The plan",r.wealth,"var(--s-sig)",""],["QQQ",r.benchWealth,"var(--s-qqq)",""]];
+  const series=[["The plan",r.vals,"var(--s-sig)",""],["QQQ",r.bench,"var(--s-qqq)",""]];
   if(ndxLine) series.push(["NDX",ndxLine,"var(--ink-mut)","5 4"]);
   const ends=[];
   series.forEach(([label,vals,color,dash])=>{
@@ -549,10 +544,10 @@ function drawWealthChart(r, i0, animate){
     hair.setAttribute("x1",x(i)); hair.setAttribute("x2",x(i)); hair.setAttribute("opacity",".6");
     tt.style.display="block";
     tt.innerHTML=`<div style="color:var(--ink-2);margin-bottom:4px">${MONTHS[i0+i]}</div>
-      <div class="row"><span style="color:var(--s-sig)">The plan</span><b>${fmtFull(r.wealth[i])}</b></div>
-      <div class="row"><span style="color:var(--s-qqq)">QQQ</span><b>${fmtFull(r.benchWealth[i])}</b></div>`+
+      <div class="row"><span style="color:var(--s-sig)">The plan</span><b>${fmtFull(r.vals[i])}</b></div>
+      <div class="row"><span style="color:var(--s-qqq)">QQQ</span><b>${fmtFull(r.bench[i])}</b></div>`+
       (ndxLine?`<div class="row"><span style="color:var(--ink-mut)">NDX</span><b>${fmtFull(ndxLine[i])}</b></div>`:"")+
-      `<div class="row"><span>cash pool</span><b>${fmtFull(r.pool[i])}</b></div>`;
+      `<div class="row"><span>cash leg</span><b>${fmtFull(r.ledger[i].cash)}</b></div>`;
     tt.style.left=Math.min(e.clientX+14,innerWidth-tt.offsetWidth-8)+"px";
     tt.style.top=(e.clientY+14)+"px";
   };
@@ -562,8 +557,8 @@ function drawWealthChart(r, i0, animate){
   hit.addEventListener("pointerleave",hide);
   hit.addEventListener("pointercancel",hide);
   document.getElementById("chartNote").textContent =
-    "Total wealth = strategy portfolio + the undeployed cash pool. Benchmark buys QQQ with identical cash flows; "+
-    "the dashed line is the price-only NDX for shape. Monthly points.";
+    "Total wealth = QQQ leg + cash leg (cash earns the 3-month T-bill). Benchmark puts the whole budget into QQQ "+
+    "on day one; the dashed line is the price-only NDX for shape. Monthly points.";
 }
 
 function niceLogTicks(lo,hi){

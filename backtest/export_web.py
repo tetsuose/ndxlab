@@ -105,9 +105,10 @@ def main() -> None:
 
 
 def add_sim_and_tracker(out: dict) -> None:
-    """Per-decision-day inputs for the in-browser $1M simulator, plus the
-    latest signal panel. Uses ALL available data (live mode), rolling-30y CAPE
-    and 2y-high drawdown — the repaired signal set of the chosen strategy."""
+    """Per-decision-day inputs for the in-browser constant-mix simulator
+    (live plan since 2026-07: w=0.75 QQQ, rest in T-bills, rebalanced on
+    every decision day), plus the latest signal panel. Signals are exported
+    for the OBSERVATION panel only — they no longer move money."""
     from combined import P, add_rolling_signals
     from data import decision_days
 
@@ -130,17 +131,9 @@ def add_sim_and_tracker(out: dict) -> None:
     out["sim"] = {
         "months": [d.strftime("%Y-%m-%d") for d in days],
         "qqq": [round(float(v), 4) for v in rows["qqq"]],
-        "tqqq": [round(float(v), 6) for v in rows["tqqq"]],
         "ndx": [round(float(v), 2) for v in rows["ndx"]],
         "res_factor": [round(v, 8) for v in res_factor],
-        "n_low": n_low.astype(int).tolist(),
-        "crash": (rows["crash25"] < P["crash"]).astype(int).tolist(),
-        "expensive": ((rows["cape_pct"] > P["cape_rich"]) & (rows["near_hi2y"] > 0)).astype(int).tolist(),
-        "overheated": ((rows["cape_pct"] > P["cape_bubble"]) | (rows["vix5"] < P["vix_calm"])).astype(int).tolist(),
-        "params": {k: P[k] for k in ("cape_cheap", "cape_rich", "cape_bubble", "dd_deep",
-                                     "crash", "vix_panic", "vix_calm", "reserve_cap",
-                                     "sleeve_cap", "drip", "mild_deploy", "trim",
-                                     "streak_min", "roll_m")},
+        "params": {"w": 0.75},
     }
 
     lastrow = df.loc[days[-1]]
