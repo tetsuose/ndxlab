@@ -1,8 +1,8 @@
-"""Cross-check the browser simulator (site/sim.js) against the Python engine.
+"""Cross-check both browser strategies against the Python reference engines.
 
-The JS must produce the same value path as strategies.constant_mix (the live
-plan since 2026-07: w in QQQ, rest in T-bills, rebalanced on every decision
-day) when fed the exported per-decision-day inputs. Run after export_web.py.
+The JS must match strategies.constant_mix for the reference fixed-mix rule and
+strategies.ten_month_trend for multiple configurable risk-on weights. Run
+after export_web.py.
 
 Parity covers the decision-day value path — the Python engine values daily,
 so its series is sampled at the decision days the JS engine iterates over.
@@ -19,7 +19,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 ROOT = Path(__file__).resolve().parent.parent
 
-BUDGET = 1_000_000.0
+BUDGET = 100_000.0
 
 # (start, w)
 CASES = [
@@ -30,10 +30,16 @@ CASES = [
     ("2000-01-03", 1.00),   # degenerate: all equity, no cash leg
 ]
 
+TREND_CASES = [
+    ("2000-01-03", 1.00),  # canonical Faber 100/0 rule
+    ("2010-01-04", 0.75),  # configurable risk-on cap
+    ("2021-11-01", 0.60),
+]
+
 
 def main() -> None:
     from data import build_master, decision_days
-    from strategies import constant_mix
+    from strategies import constant_mix, ten_month_trend
 
     sim = json.loads((ROOT / "site" / "data.json").read_text())["sim"]
     months = sim["months"]
@@ -69,6 +75,39 @@ console.log(JSON.stringify({{vals: r.vals, alloc: r.alloc}}));
         good = ok and alloc_ok
         failures += 0 if good else 1
         print(f"{start} w={w:.2f}: n={len(js_vals)}  worst rel diff {worst:.2e}  "
+              f"terminal py {py_vals[-1]:,.0f} vs js {js_vals[-1]:,.0f}  "
+              f"alloc {'OK' if alloc_ok else 'FAIL'}  {'OK' if good else 'FAIL'}")
+
+    for start, w in TREND_CASES:
+        i0 = months.index(start)
+        r = ten_month_trend(
+            df,
+            start,
+            end,
+            budget=BUDGET,
+            risk_on_weight=w,
+            transaction_cost_bps=10.0,
+        )
+        days = decision_days(df, start, end)
+        py_vals = [float(r.values.loc[d]) for d in days]
+
+        node = subprocess.run(
+            ["node", "-e", f"""
+const {{runSim}} = require({json.dumps(str(ROOT / 'site' / 'sim.js'))});
+const sim = JSON.parse(require('fs').readFileSync({json.dumps(str(ROOT / 'site' / 'data.json'))})).sim;
+const r = runSim(sim, {i0}, {BUDGET}, {w}, 'trend10');
+console.log(JSON.stringify({{vals: r.vals, alloc: r.alloc}}));
+"""],
+            capture_output=True, text=True, check=True
+        )
+        js = json.loads(node.stdout)
+        js_vals = js["vals"]
+        assert len(js_vals) == len(py_vals), (len(js_vals), len(py_vals))
+        worst = max(abs(a - b) / max(abs(b), 1.0) for a, b in zip(js_vals, py_vals))
+        alloc_ok = abs(js["alloc"]["qqq"] + js["alloc"]["cash"] - js_vals[-1]) < 1e-6
+        good = worst < 2e-3 and alloc_ok
+        failures += 0 if good else 1
+        print(f"{start} trend10 w={w:.2f}: n={len(js_vals)}  worst rel diff {worst:.2e}  "
               f"terminal py {py_vals[-1]:,.0f} vs js {js_vals[-1]:,.0f}  "
               f"alloc {'OK' if alloc_ok else 'FAIL'}  {'OK' if good else 'FAIL'}")
 

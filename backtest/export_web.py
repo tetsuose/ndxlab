@@ -11,7 +11,7 @@ import pandas as pd
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from data import build_master
-from strategies import Params, dca, three_signal
+from strategies import Params, dca, ten_month_trend_signal, three_signal
 
 ROOT = Path(__file__).resolve().parent.parent
 SITE = ROOT / "site"
@@ -105,10 +105,12 @@ def main() -> None:
 
 
 def add_sim_and_tracker(out: dict) -> None:
-    """Per-decision-day inputs for the in-browser constant-mix simulator
-    (live plan since 2026-07: w=0.75 QQQ, rest in T-bills, rebalanced on
-    every decision day), plus the latest signal panel. Signals are exported
-    for the OBSERVATION panel only — they no longer move money."""
+    """Inputs for the 10-Month SMA Constant-Mix simulator.
+
+    The reference risk-on target is 75/25 QQQ/T-bills; the risk-off target is
+    0/100. The three legacy valuation/drawdown/volatility lamps remain
+    observational.
+    """
     from combined import P, add_rolling_signals
     from data import decision_days
 
@@ -125,6 +127,7 @@ def add_sim_and_tracker(out: dict) -> None:
         res_factor.append(float(seg.prod()))
 
     rows = df.loc[days]
+    trend10 = ten_month_trend_signal(df, days)
     n_low = ((rows["cape_pct"] < P["cape_cheap"]).astype(int)
              + (rows["dd2y"] < P["dd_deep"]).astype(int)
              + (rows["vix5"] > P["vix_panic"]).astype(int))
@@ -133,10 +136,17 @@ def add_sim_and_tracker(out: dict) -> None:
         "qqq": [round(float(v), 4) for v in rows["qqq"]],
         "ndx": [round(float(v), 2) for v in rows["ndx"]],
         "res_factor": [round(v, 8) for v in res_factor],
-        "params": {"w": 0.75},
+        "trend10": [bool(value) for value in trend10["above"]],
+        "params": {
+            "w": 0.75,
+            "trend_default_w": 0.75,
+            "trend_lookback_months": 10,
+            "trend_cost_bps": 10.0,
+        },
     }
 
     lastrow = df.loc[days[-1]]
+    latest_trend = trend10.iloc[-1]
     out["tracker"] = {
         "as_of": str(last.date()),
         "decision_day": days[-1].strftime("%Y-%m-%d"),
@@ -145,6 +155,14 @@ def add_sim_and_tracker(out: dict) -> None:
         "vix5": round(float(lastrow["vix5"]), 2),
         "crash25": round(float(lastrow["crash25"]), 4),
         "n_low": int(n_low.iloc[-1]),
+        "trend10": {
+            "signal_month": latest_trend["signal_month"].strftime("%Y-%m"),
+            "price": round(float(latest_trend["signal_price"]), 4),
+            "sma": round(float(latest_trend["sma10"]), 4),
+            "distance_pct": round(float(latest_trend["distance_pct"]), 6),
+            "above": bool(latest_trend["above"]),
+            "target_equity_weight": 0.75 if bool(latest_trend["above"]) else 0.0,
+        },
         "flags": {
             "cape_cheap": bool(lastrow["cape_pct"] < P["cape_cheap"]),
             "dd_deep": bool(lastrow["dd2y"] < P["dd_deep"]),

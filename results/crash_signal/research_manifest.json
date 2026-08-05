@@ -1,0 +1,38 @@
+{
+  "summary": "summary.json",
+  "primary_tables": [
+    "strategy_metrics.csv",
+    "crash_events.csv",
+    "score_calibration.csv",
+    "era_metrics.csv",
+    "factor_ablation.csv",
+    "parameter_sensitivity.csv",
+    "transaction_cost_sensitivity.csv",
+    "trend_lookback_metrics.csv",
+    "trend_lookback_era_metrics.csv",
+    "trend_lookback_crash_events.csv",
+    "trend_lookback_bootstrap_vs_10m.csv",
+    "data_quality_checks.csv"
+  ],
+  "audit_tables": [
+    "monthly_backtest.csv",
+    "block_bootstrap.csv",
+    "trend_lookback_rolling_10y.csv"
+  ],
+  "figures": [
+    "figures/performance_and_drawdown.png",
+    "figures/signal_history.png",
+    "figures/crash_event_comparison.png",
+    "figures/parameter_grid.png",
+    "figures/score_calibration.png",
+    "figures/trend_lookback_stability.png",
+    "figures/trend_lookback_rolling_ranges.png",
+    "figures/trend_lookback_era_heatmap.png"
+  ],
+  "code": [
+    "backtest/fetch_crash_signal_data.py",
+    "backtest/crash_signal_research.py",
+    "backtest/build_crash_signal_notebook.py"
+  ],
+  "source_manifest": "data/crash_signal/source_manifest.json"
+}

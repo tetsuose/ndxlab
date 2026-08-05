@@ -1,11 +1,11 @@
 """Round 9: replace the 75/25 QQQ sleeve with TQQQ or 12-month ATM calls?
 
-Same contract shape as the live plan: $1M lump-sum on the first decision day,
+Same shape as the hypothetical reference model: $100k lump-sum on the first decision day,
 monthly rebalance back to the target weight, cash earns the 3M T-bill daily.
 Five starts (2000/2005/2010/2015/2020), end 2026-06-30.
 
 Grid:
-  QQQ  w in {0.75 (live), 1.00}
+  QQQ  w in {0.75 (reference), 1.00}
   TQQQ w in {0.25 (beta-matched 0.75x), 0.35, 0.50, 0.75 (naive replacement)}
   cash + f in {0.15, 0.30} of value in 12m ATM QQQ calls, rolled every 6
   months (sleeve rebalanced to f at each roll), marked to model daily.
@@ -35,7 +35,7 @@ RESULTS = ROOT / "results"
 
 STARTS = ["2000-01-01", "2005-01-01", "2010-01-01", "2015-01-01", "2020-01-01"]
 END = "2026-06-30"
-BUDGET = 1_000_000.0
+BUDGET = 100_000.0
 
 
 def cm_asset(df: pd.DataFrame, asset: str, start: str, w: float, name: str) -> Result:

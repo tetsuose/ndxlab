@@ -1,4 +1,4 @@
-"""Faber 10-month SMA trend filter on top of the live 75/25 constant mix.
+"""Faber 10-month SMA trend filter on top of the reference 75/25 constant mix.
 
 Question (research-log 第八轮): does adding the classic trend rule improve
 drawdown, and at what cost vs simply lowering the constant equity weight?
@@ -37,7 +37,7 @@ def _risk_on(me: pd.Series, d: pd.Timestamp, n: int) -> bool:
 
 
 def trend_mix(df: pd.DataFrame, start: str, end: str, w_on: float = 0.75,
-              w_off: float = 0.0, n: int = 10, budget: float = 1_000_000.0,
+              w_off: float = 0.0, n: int = 10, budget: float = 100_000.0,
               name: str | None = None) -> Result:
     """constant_mix with a monthly 10M-SMA switch between two target weights."""
     me = month_end_closes(df)
@@ -103,7 +103,7 @@ if __name__ == "__main__":
     rows = []
     for start in ["2000-01-01", "2005-01-01", "2010-01-01", "2015-01-01", "2020-01-01"]:
         runs = [
-            constant_mix(df, start, END, w=0.75, name="CM 75/25 (live)"),
+            constant_mix(df, start, END, w=0.75, name="CM 75/25 (reference)"),
             trend_mix(df, start, END, 0.75, 0.0, name="75/25+10M-MA off->cash"),
             trend_mix(df, start, END, 0.75, 0.375, name="75/25+10M-MA off->37.5"),
             constant_mix(df, start, END, w=0.60, name="CM 60/40"),
@@ -120,7 +120,7 @@ if __name__ == "__main__":
     out = pd.DataFrame(rows)
     pd.set_option("display.width", 200)
     for s, g in out.groupby("start", sort=True):
-        print(f"\n=== start {s} -> {END} (lump-sum $1M) ===")
+        print(f"\n=== start {s} -> {END} (hypothetical lump-sum $100k) ===")
         print(g.drop(columns="start").to_string(index=False))
 
     ep = episodes(df, "2000-01-01", END)

@@ -1,41 +1,69 @@
 (function (g) {
   "use strict";
 
-  // Mirrors backtest/strategies.py constant_mix exactly — the live plan
-  // since 2026-07. Deploy `w` of the budget into QQQ on the first decision
-  // day, keep the rest in cash compounding at the 3M t-bill factor
-  // (res_factor), rebalance back to `w` on every decision day. No signals,
-  // no schedule. Cross-checked against the Python engine in
-  // backtest/test_sim_parity.py.
-  function runSim(sim, i0, budget, w) {
+  // Mirrors the Python fixed-mix and 10-month-trend engines. Fixed mix
+  // rebalances to `w` every month. Trend rebalances to `w` while the signal
+  // is on and to zero QQQ while it is off. Cash compounds at the 3M t-bill
+  // factor (res_factor). Cross-checked in backtest/test_sim_parity.py.
+  function runSim(sim, i0, budget, w, strategy) {
+    strategy = strategy || "fixed";
+    var isTrend = strategy === "trend10";
+    if (!(w >= 0 && w <= 1)) throw new Error("equity weight must be between 0 and 1");
+    if (isTrend && (!sim.trend10 || sim.trend10.length !== sim.months.length)) {
+      throw new Error("10-month SMA signal data are unavailable");
+    }
     var N = sim.months.length;
-    var q = w * budget / sim.qqq[i0];   // QQQ shares
-    var cash = (1 - w) * budget;        // earns the t-bill factor
+    var q = isTrend ? 0 : w * budget / sim.qqq[i0];
+    var cash = isTrend ? budget : (1 - w) * budget;
     var qb = budget / sim.qqq[i0];      // benchmark: whole budget into QQQ
     var vals = [], bench = [], ledger = [];
+    var previousTarget = null;
 
     for (var i = i0; i < N; i++) {
       if (i > i0) cash *= sim.res_factor[i - 1];
       var qq = sim.qqq[i];
       var V = q * qq + cash;
-      var act = "DEPLOY", amt = w * budget;
-      if (i > i0) {
-        var trade = w * V - q * qq;     // >0 buy QQQ, <0 sell QQQ
-        q += trade / qq;
-        cash = (1 - w) * V;
-        act = trade >= 0 ? "BUY" : "SELL";
+      var act, amt, cost = 0, targetWeight;
+      if (isTrend) {
+        targetWeight = sim.trend10[i] ? w : 0;
+        var currentWeight = V > 0 ? q * qq / V : 0;
+        var turnover = previousTarget === null ? 0 : Math.abs(targetWeight - currentWeight);
+        cost = V * turnover * ((sim.params && sim.params.trend_cost_bps) || 10) / 10000;
+        var netV = V - cost;
+        var trade = targetWeight * netV - q * qq;
+        q = targetWeight * netV / qq;
+        cash = (1 - targetWeight) * netV;
+        if (previousTarget === null) act = targetWeight ? "TREND_DEPLOY_QQQ" : "TREND_DEPLOY_CASH";
+        else if (targetWeight !== previousTarget) act = targetWeight ? "TREND_ENTER" : "TREND_EXIT";
+        else act = targetWeight ? "TREND_HOLD_QQQ" : "TREND_HOLD_CASH";
+        previousTarget = targetWeight;
         amt = Math.abs(trade);
+        V = netV;
+      } else {
+        targetWeight = w;
+        act = "DEPLOY";
+        amt = w * budget;
+        if (i > i0) {
+          var fixedTrade = w * V - q * qq; // >0 buy QQQ, <0 sell QQQ
+          q += fixedTrade / qq;
+          cash = (1 - w) * V;
+          act = fixedTrade >= 0 ? "BUY" : "SELL";
+          amt = Math.abs(fixedTrade);
+        }
       }
       vals.push(V);
       bench.push(qb * qq);
-      ledger.push({ i: i, act: act, amt: amt, q: q * qq, cash: cash, V: V });
+      ledger.push({
+        i: i, act: act, amt: amt, cost: cost, q: q * qq, cash: cash,
+        V: V, targetWeight: targetWeight,
+      });
     }
 
     var last = N - 1;
     var terminal = vals[vals.length - 1];
     var benchTerminal = bench[bench.length - 1];
     return {
-      i0: i0, w: w, vals: vals, bench: bench, ledger: ledger,
+      i0: i0, w: w, strategy: strategy, vals: vals, bench: bench, ledger: ledger,
       terminal: terminal, benchTerminal: benchTerminal,
       irr: xirr([[i0, -budget], [last, terminal]], sim.months),
       benchIrr: xirr([[i0, -budget], [last, benchTerminal]], sim.months),

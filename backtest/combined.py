@@ -66,7 +66,7 @@ def dynamic_convexity(df: pd.DataFrame, mkt: OptionsMarket, start: str, end: str
     """sleeve: 'calls' (12M ATM, rolled 6M) or 'tqqq'.
 
     monthly: per-month contribution (default P['monthly']); initial: extra
-    lump contributed in the first month (used by the site's $1M simulator).
+    lump contributed in the first month (used by the site's reference simulator).
     k_months: if set, monthly contributions last only the first k_months
     decision days (contribution = 0 afterwards, strategy keeps running);
     last_extra is added to the contribution on decision day k_months - 1.

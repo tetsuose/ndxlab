@@ -1,0 +1,356 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>定投只会暂时降低风险｜ndxlab X Article</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>📈</text></svg>">
+  <style>
+    :root {
+      --page: #f5f2ea;
+      --paper: #fffdf8;
+      --ink: #171714;
+      --muted: #68665f;
+      --line: #dedbd1;
+      --accent: #c95f3d;
+      --soft: #f6e8e1;
+      --ok: #356b4b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--page);
+      color: var(--ink);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      line-height: 1.75;
+    }
+    .toolbar {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 12px 20px;
+      background: rgba(245, 242, 234, 0.94);
+      border-bottom: 1px solid var(--line);
+      backdrop-filter: blur(12px);
+    }
+    .toolbar p { margin: 0; color: var(--muted); font-size: 13px; }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    button {
+      appearance: none;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: var(--paper);
+      color: var(--ink);
+      padding: 9px 14px;
+      font: inherit;
+      font-size: 13px;
+      font-weight: 650;
+      cursor: pointer;
+    }
+    button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+    button:hover { transform: translateY(-1px); }
+    .shell { width: min(920px, calc(100% - 32px)); margin: 32px auto 80px; }
+    .panel {
+      background: var(--paper);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      padding: clamp(22px, 5vw, 54px);
+      box-shadow: 0 18px 60px rgba(32, 29, 23, 0.07);
+    }
+    .panel + .panel { margin-top: 22px; }
+    .label {
+      margin-bottom: 14px;
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 750;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+    #tweet-content { font-size: 18px; line-height: 1.65; }
+    article { font-family: Georgia, "Songti SC", "STSong", serif; font-size: 19px; }
+    article h1 {
+      margin: 0 0 14px;
+      font-family: Georgia, "Songti SC", "STSong", serif;
+      font-size: clamp(34px, 6vw, 54px);
+      line-height: 1.14;
+      letter-spacing: -0.025em;
+    }
+    article .deck { margin: 0 0 32px; color: var(--muted); font-size: 20px; line-height: 1.6; }
+    article h2 {
+      margin: 54px 0 16px;
+      font-size: 29px;
+      line-height: 1.3;
+      letter-spacing: -0.015em;
+    }
+    article p { margin: 0 0 22px; }
+    article strong { font-weight: 750; }
+    article a { color: var(--accent); text-underline-offset: 3px; }
+    article ul, article ol { margin: 0 0 26px; padding-left: 1.35em; }
+    article li { margin: 0 0 12px; padding-left: 0.25em; }
+    article blockquote {
+      margin: 30px 0;
+      padding: 18px 22px;
+      border-left: 4px solid var(--accent);
+      background: var(--soft);
+      font-size: 21px;
+      line-height: 1.65;
+    }
+    article figure { margin: 34px 0; }
+    article img { display: block; width: 100%; height: auto; border-radius: 12px; }
+    article figcaption { margin-top: 10px; color: var(--muted); font-family: sans-serif; font-size: 13px; }
+    .formula {
+      margin: 28px 0;
+      padding: 18px 20px;
+      overflow-x: auto;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: #f8f6f0;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 15px;
+      line-height: 1.8;
+      white-space: nowrap;
+    }
+    .fact, .inference, .judgment {
+      margin: 28px 0;
+      padding: 18px 20px;
+      border-radius: 12px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", sans-serif;
+      font-size: 16px;
+    }
+    .fact { background: #edf4ef; border: 1px solid #cddfd3; }
+    .inference { background: #eef2f7; border: 1px solid #d1dae5; }
+    .judgment { background: var(--soft); border: 1px solid #e8cfc4; }
+    .source-note { color: var(--muted); font-size: 15px; }
+    .status { min-width: 7em; color: var(--ok); font-size: 13px; font-weight: 650; }
+    @media (max-width: 680px) {
+      .toolbar { align-items: flex-start; flex-direction: column; }
+      .shell { margin-top: 18px; }
+      article { font-size: 18px; }
+      article h2 { margin-top: 44px; font-size: 26px; }
+    }
+    @media print {
+      .toolbar, .tweet-panel { display: none; }
+      body { background: #fff; }
+      .shell { width: 100%; margin: 0; }
+      .panel { border: 0; box-shadow: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="toolbar">
+    <p>先复制首发推文；正文会复制标题、粗体、列表、链接和内嵌配图。若 X 忽略图片，可单独上传同目录 PNG。</p>
+    <div class="actions">
+      <span class="status" id="status"></span>
+      <button type="button" onclick="copyRich('tweet-content', this)">复制首发推文</button>
+      <button type="button" class="primary" onclick="copyRich('article-content', this)">复制 Article 正文</button>
+      <button type="button" onclick="copyImage(this)">复制主图</button>
+    </div>
+  </div>
+
+  <main class="shell">
+    <section class="panel tweet-panel">
+      <div class="label">配套首发推文</div>
+      <div id="tweet-content">暴论：如果一笔钱已经到手，定投会让部分资金继续持有现金，所以风险和预期收益一起下降。我们用 63 年数据测试 10 个月均线：最大回撤 50.31%→24.48%，年化 10.85%→10.04%，Calmar 比率 0.216→0.410。规则、代码和失败场景都公开了👇</div>
+    </section>
+
+    <section class="panel">
+      <div class="label">X Article 正文</div>
+      <article id="article-content">
+        <h1>定投只会暂时降低风险：63 年数据给出的更简单答案</h1>
+        <p class="deck">一笔已经到手的现金，分批投入会同时降低潜在亏损和潜在收益。我们测试了另一种做法：资金立即进入规则系统，每个月只检查一次价格。</p>
+
+        <figure>
+          <img src="trend-rule-1963-2026.png" alt="1963年至2026年买入持有与10个月趋势规则的财富和回撤曲线">
+          <figcaption>图 1｜广义美国股票总回报。月末产生信号，下月执行；每 100% 组合换手计入 0.10% 成本。</figcaption>
+        </figure>
+
+        <blockquote><strong>暴论：</strong>如果一笔钱已经可以投入，定额分批投入没有改变股票本身的风险。它让一部分资金暂时留在现金，因此风险和预期收益通常一起下降。</blockquote>
+
+        <p>这里先把两个概念说清楚。</p>
+        <p><strong>定额分批投入</strong>，英文是 Dollar-Cost Averaging，简称 <strong>DCA</strong>，指一笔已经到手的资金被主动拆成多次投入。<strong>一次性投入</strong>，英文是 Lump-Sum Investing，简称 <strong>LS</strong>，社交媒体常写成 all-in。工资每个月到账后立即投资，属于持续投入新收入，和本文讨论的问题不同。</p>
+
+        <h2>定投真正改变了什么</h2>
+
+        <p>假设你今天有 10 万元。一次性投入会让 10 万元从今天开始随指数涨跌。分 10 个月投入时，第一个月只有 1 万元随指数涨跌，其余 9 万元继续持有现金。第二个月的风险资产变成 2 万元，之后逐月增加。</p>
+
+        <p>所以结果只取决于等待期间的实际价格：</p>
+        <ul>
+          <li>指数上涨：早投入的资金上涨时间更长，一次性投入占优。</li>
+          <li>指数下跌：后投入的资金以更低价格买入，定投占优。</li>
+          <li>全部资金投入完成后：定投提供的低仓位阶段结束，组合重新承担完整的指数风险。</li>
+        </ul>
+
+        <div class="fact"><strong>事实｜我们的纳斯达克历史复测：</strong>在 1985—2026 年的滚动窗口中，一次性投入跑赢 60 个月分批投入的窗口占 81%；60 个月分批投入的中位终值约少 20%。Vanguard 使用全球市场数据比较一次性投入和 3 个月分批投入，前者在一年后有 68% 的时期胜出。</div>
+
+        <p>81% 和 68% 都说明了长期上涨资产的基本机制：现金等待会减少参与上涨的时间。这些数字仍然留出明确的失败概率。2000 年科技股高点一类的起点，会让分批投入占优。</p>
+
+        <h2>我们测试的规则只有三步</h2>
+
+        <ol>
+          <li>每个月结束后，记录该月最后一个交易日的复权收盘价。复权价把分红和拆股的影响计入价格。</li>
+          <li>计算最近 10 个完整月份收盘价的简单平均值。Simple Moving Average，简称 <strong>SMA</strong>，中文是简单移动平均线。</li>
+          <li>收盘价高于或等于 10 个月均线，下个月持有股票；收盘价低于均线，下个月持有短期美国国库券。</li>
+        </ol>
+
+        <p>研究版在信号开启时持有 100% 广义美国股票，在信号关闭时持有 100% 短期美国国库券。信号使用已经结束的月份，并在下个月执行，避免使用当时无法知道的数据。每 100% 组合换手计入 10 个基点成本；1 个基点等于 0.01%，所以 10 个基点等于 0.10%。</p>
+
+        <p>10 个月参数来自 Meb Faber 在 2007 年发表的趋势配置研究。我们还测试了 8—12 个月：最大回撤只相差 0.24 个百分点，年化收益相差 1.19 个百分点；三个历史阶段的最佳参数各不相同。10 个月是预先固定的中间值，没有统计上的唯一最优地位。</p>
+
+        <h2>63 年结果：回撤减半，年化少 0.81 个百分点</h2>
+
+        <p>我们使用 Kenneth French Data Library 的广义美国股票月度总回报，样本从 1963 年 5 月到 2026 年 6 月，共 758 个月。现金收益使用一个月美国国库券回报。结果如下：</p>
+
+        <ul>
+          <li><strong>复合年增长率</strong>，英文 Compound Annual Growth Rate，简称 <strong>CAGR</strong>：买入持有 10.85%，趋势规则 10.04%。</li>
+          <li><strong>最大回撤</strong>，英文 Maximum Drawdown，简称 <strong>MDD</strong>，指资产从历史高点跌到随后低点的最大跌幅：50.31% 降到 24.48%。</li>
+          <li><strong>年化波动率</strong>：15.40% 降到 11.41%。</li>
+          <li><strong>Calmar 比率</strong>，计算方式是年化收益除以最大回撤绝对值：0.216 提高到 0.410，接近翻倍。</li>
+          <li><strong>平均股票仓位</strong>：100% 降到 75.2%。</li>
+        </ul>
+
+        <div class="judgment"><strong>必须纠正的传播口径：</strong>最终财富没有翻倍。1 元在买入持有路径中增长到 668.8 元，在趋势规则中增长到 421.0 元。接近翻倍的是 Calmar 比率，也就是每承受一单位最大回撤得到的年化收益。把它写成“最终收益翻倍”会混淆两个不同指标。</div>
+
+        <p>这组结果仍然足够反直觉：历史年化收益减少 0.81 个百分点，最大回撤减少 25.83 个百分点。收益曲线更平稳，长期终值低于满仓买入持有。</p>
+
+        <h2>收益曲线为什么会变成这样</h2>
+
+        <p>研究版的月收益可以写成一个简单公式：</p>
+
+        <div class="formula">下月收益 = 股票仓位 × 股票收益 + 现金仓位 × 国库券收益 − 调仓成本<br>股票仓位 = 100%（价格 ≥ 10 月均线），否则为 0%<br>最终财富 = 初始资金 × 每个月（1 + 当月收益）的连续乘积</div>
+
+        <p>这条曲线由三个机制共同产生。</p>
+
+        <ol>
+          <li><strong>中期趋势持续。</strong>历史数据中，资产过去 1—12 个月的方向对之后一段时间有一定延续性。Moskowitz、Ooi 和 Pedersen 在 58 个股票指数、货币、商品和债券期货上记录了这种时间序列动量。均线规则用价格是否高于过去均值来读取这一状态。</li>
+          <li><strong>大亏损需要更大的涨幅才能恢复。</strong>下跌 50% 后需要上涨 100% 才能回到原值；下跌 25% 后只需要上涨 33.3%。减少多年下跌中的股票仓位，会直接缩短部分历史恢复期。</li>
+          <li><strong>错误信号会损失上涨。</strong>价格短暂跌破均线后快速反弹时，策略可能先卖出，随后以更高价格买回。样本中，策略只获得了股票上涨月份平均收益的 70.6%，同时把下跌月份的平均损失降到市场的 56.8%。</li>
+        </ol>
+
+        <div class="inference"><strong>推断｜规则有效的必要条件：</strong>市场下跌需要有一定持续时间，让月度信号有时间降低股票仓位。价格完全随机时，降低仓位会减少预期收益；收益存在中期持续性时，规则才可能改善风险调整后结果。Kaminski 和 Lo 对止损规则的理论研究给出了相同条件。</div>
+
+        <h2>为什么网页默认只持有 75% QQQ</h2>
+
+        <p>长历史研究使用广义美国股票。网页实现使用 Invesco QQQ 交易型开放式指数基金，证券代码 <strong>QQQ</strong>，它跟踪纳斯达克 100 指数。这个指数集中在大型非金融公司，行业集中度更高。</p>
+
+        <p>因此网页把风险开启时的默认目标设为 <strong>75% QQQ + 25% 三个月美国国库券</strong>；风险关闭时持有 100% 短期国库券。用户可以把风险开启上限调整到 0%—100%。这个版本叫 <strong>10-Month SMA Constant-Mix</strong>，中文可写成“10 个月均线动态固定比例”。</p>
+
+        <div class="fact"><strong>事实｜网页可用历史，2000-01—2026-08：</strong>10 万美元按默认 75% 上限运行，期末为 727,626 美元；同期 100% QQQ 为 876,844 美元。最大月度回撤分别为 27.5% 和 79.6%。网页版本降低了回撤，也减少了 17.0% 的期末财富。</div>
+
+        <p>截至 2026 年 8 月 4 日，2026 年 7 月 QQQ 月末复权价为 687.99 美元，10 个月均线为 648.83 美元，高出 6.0%。网页研究模型当前处于风险开启状态，目标为 75% QQQ 和 25% 短期国库券。所有金额和交易均为模拟。</p>
+
+        <figure>
+          <img src="current-signal-page.png" alt="ndxlab网页的当前信号、回测指标和财富曲线">
+          <figcaption>图 2｜2026 年 8 月 4 日真实页面截图。当前信号、假设财富、对照收益和最大回撤来自同一套浏览器模拟。</figcaption>
+        </figure>
+
+        <h2>失败场景必须和收益一起公开</h2>
+
+        <ul>
+          <li><strong>快速下跌：</strong>规则每月判断一次。市场在一个月内快速下跌时，信号可能到月末才关闭。广义市场样本中，趋势规则和买入持有的最差单月都为 −22.59%。</li>
+          <li><strong>快速反弹：</strong>信号关闭后立即反弹，会产生低位卖出、高位买回的结果。</li>
+          <li><strong>长期上涨：</strong>2010—2026 年广义市场买入持有年化 14.26%，趋势规则为 9.23%。少持有股票产生了明显差距。</li>
+          <li><strong>成本和税：</strong>广义市场趋势规则平均每年换手约 146%。回测计入了调仓成本，仍未计入税、买卖价差、基金管理费和执行延迟。</li>
+          <li><strong>指数差异：</strong>广义美国股票、标普 500、纳斯达克 100、单只股票的成分和历史路径不同。一个指数的回测数字不能直接套到另一个标的。</li>
+          <li><strong>历史修订：</strong>部分公开经济和市场数据会被修订。月度数据也看不到日内最大跌幅。</li>
+        </ul>
+
+        <h2>我的结论</h2>
+
+        <p>定投解决入场阶段的仓位问题。趋势规则管理整个持有期的股票仓位。两种方法降低风险的共同机制都很直接：让更多资金在一段时间内持有低风险资产。</p>
+
+        <p>如果目标是提高长期预期终值，一笔已经到手的资金通常更适合尽早投入。我们的纳斯达克复测和 Vanguard 的全球数据都支持这个方向。若投资者无法承受入场后立即下跌，分批投入可以降低早期损失，代价是上涨期间少持有风险资产。</p>
+
+        <p>如果目标是把最大回撤控制在更低水平，永久降低股票比例和月度趋势规则都值得检验。前者简单、交易少；后者对多年持续下跌更有效，同时会在震荡和快速反弹中频繁出错。</p>
+
+        <p><strong>我选择公开这套规则、逐月信号、模拟台账和失败场景。你可以在网页上修改本金、起始月份和风险开启上限，直接查看结果：</strong><br><a href="https://ndxlab.pages.dev">https://ndxlab.pages.dev</a></p>
+
+        <h2>研究与数据来源</h2>
+
+        <ul class="source-note">
+          <li>ndxlab 可复现代码与研究记录：<a href="https://github.com/tetsuose/ndxlab">GitHub / tetsuose / ndxlab</a></li>
+          <li>Meb Faber，<a href="https://papers.ssrn.com/sol3/Delivery.cfm/SSRN_ID2403936_code649342.pdf?abstractid=962461&amp;mirid=1">A Quantitative Approach to Tactical Asset Allocation</a>，10 个月均线规则来源。</li>
+          <li>Vanguard，<a href="https://corporate.vanguard.com/content/dam/corp/research/pdf/cost_averaging_invest_now_or_temporarily_hold_your_cash.pdf">Cost averaging: Invest now or temporarily hold your cash?</a>，一次性投入与分批投入研究。</li>
+          <li>Moskowitz、Ooi、Pedersen，<a href="https://pages.stern.nyu.edu/~lpederse/papers/TimeSeriesMomentum.pdf">Time Series Momentum</a>，中期趋势持续的跨资产证据。</li>
+          <li>Kaminski、Lo，<a href="https://papers.ssrn.com/sol3/papers.cfm?abstract_id=968338">When Do Stop-Loss Rules Stop Losses?</a>，止损规则与趋势条件的理论分析。</li>
+          <li><a href="https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/data_library.html">Kenneth French Data Library</a>，广义美国股票月度总回报和一个月美国国库券回报。</li>
+          <li><a href="https://fred.stlouisfed.org/series/DGS3MO">Federal Reserve Economic Data（FRED）DGS3MO</a>，网页现金部分使用的三个月美国国债收益率。</li>
+        </ul>
+
+        <p class="source-note">风险提示：本文是量化研究记录。回测使用历史数据，无法保证未来结果。文中模型、金额、持仓和交易均为模拟，不构成投资建议。</p>
+      </article>
+    </section>
+  </main>
+
+  <script>
+    const status = document.getElementById("status");
+
+    function flash(message) {
+      status.textContent = message;
+      window.clearTimeout(flash.timer);
+      flash.timer = window.setTimeout(() => { status.textContent = ""; }, 2400);
+    }
+
+    async function copyRich(id) {
+      const source = document.getElementById(id);
+      const clone = source.cloneNode(true);
+      clone.querySelectorAll("script, button").forEach((node) => node.remove());
+      await Promise.all([...clone.querySelectorAll("img")].map(async (image) => {
+        const response = await fetch(image.getAttribute("src"));
+        const blob = await response.blob();
+        image.src = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result);
+          reader.onerror = reject;
+          reader.readAsDataURL(blob);
+        });
+      }));
+      const html = clone.innerHTML;
+      const plain = source.innerText;
+
+      try {
+        if (navigator.clipboard && window.ClipboardItem) {
+          await navigator.clipboard.write([
+            new ClipboardItem({
+              "text/html": new Blob([html], { type: "text/html" }),
+              "text/plain": new Blob([plain], { type: "text/plain" }),
+            }),
+          ]);
+        } else {
+          throw new Error("rich clipboard unavailable");
+        }
+        flash("已复制");
+      } catch (error) {
+        const selection = window.getSelection();
+        const range = document.createRange();
+        range.selectNodeContents(source);
+        selection.removeAllRanges();
+        selection.addRange(range);
+        document.execCommand("copy");
+        selection.removeAllRanges();
+        flash("已复制");
+      }
+    }
+
+    async function copyImage() {
+      try {
+        const response = await fetch("trend-rule-1963-2026.png");
+        const source = await response.blob();
+        const image = await createImageBitmap(source);
+        const canvas = document.createElement("canvas");
+        canvas.width = image.width;
+        canvas.height = image.height;
+        canvas.getContext("2d").drawImage(image, 0, 0);
+        const png = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+        await navigator.clipboard.write([new ClipboardItem({ "image/png": png })]);
+        flash("主图已复制");
+      } catch (error) {
+        flash("请直接上传同目录 PNG");
+      }
+    }
+  </script>
+</body>
+</html>

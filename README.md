@@ -3,7 +3,7 @@
 研究并量化验证投资纳指的各类策略：QQQ / TQQQ / SQQQ 定投、动态仓位框架、期权衍生策略。所有结论必须来自可复跑的回测代码。
 
 **展示站（每交易日自动更新）**：https://ndxlab.pages.dev
-主页是「动态凸性（TQQQ 袖）」策略下一个具体投资计划的实盘跟踪（默认 $1M、2026-07-01 起首月投 20% + 此后按月分批，页面上可自定义总预算与起始月），未投入预算按 3 个月国债利率吃息（场外现金池），含本月信号面板、逐月操作台账、总财富曲线与同现金流 QQQ / 价格口径 NDX 对照。复现审计 / 期权矩阵 / 策略对比等研究内容见下方 `docs/`。浏览器端状态机与 Python 引擎交叉验证（`backtest/test_sim_parity.py`）。数据管线：GitHub Actions（`.github/workflows/track.yml`）每交易日收盘后刷新数据 → 重算信号 → 回提仓库 → 部署 Cloudflare Pages。
+主页展示由公开市场数据驱动的 `10-Month SMA Constant-Mix` 研究模型：上月末 QQQ 复权价不低于10个月均线时，次月首个交易日回到75% QQQ / 25%三个月国债；低于均线时清空QQQ并持有100%短债。页面默认使用 $100k 假设本金，并另列 2026-07 模型起始日的参考情景；数值均为模拟结果，不对应任何真实账户、持仓或交易。风险开启权重、假设本金与起始月均可调，页面含当前模型信号、模拟操作台账、总财富曲线与100% QQQ / 价格口径 NDX 对照。复现审计 / 期权矩阵 / 策略对比等研究内容见下方 `docs/`。浏览器端状态机与 Python 引擎交叉验证（`backtest/test_sim_parity.py`）。数据管线：GitHub Actions（`.github/workflows/track.yml`）每交易日收盘后刷新数据 → 重算信号 → 回提仓库 → 部署 Cloudflare Pages。
 
 ## 当前内容
 
@@ -44,4 +44,4 @@ uv pip install --python .venv/bin/python pandas numpy matplotlib yfinance reques
 - [x] Cloudflare Pages 结果展示站（https://ndxlab.pages.dev）
 - [x] 期权策略矩阵（收益增强 / 保险 / 杠杆替代，BXN 校准）
 - [ ] 改进版动态仓位策略（修复死信号、消除本金口径混淆）
-- [ ] Workers 实盘信号 API
+- [ ] Workers 实时模型信号 API

@@ -104,8 +104,8 @@ def shares_path_value(df: pd.DataFrame, days: pd.DatetimeIndex, px: pd.Series,
 # ---------------------------------------------------------------------------
 
 def constant_mix(df: pd.DataFrame, start: str, end: str, w: float = 0.75,
-                 budget: float = 1_000_000.0, name: str | None = None) -> Result:
-    """Lump-sum constant mix — the live plan since 2026-07.
+                 budget: float = 100_000.0, name: str | None = None) -> Result:
+    """Lump-sum constant mix used by the public reference model.
 
     Deploy `w` of the budget into QQQ on the first decision day, keep the
     rest in cash earning the 3M T-bill daily, and rebalance back to the
@@ -131,6 +131,108 @@ def constant_mix(df: pd.DataFrame, start: str, end: str, w: float = 0.75,
         values.loc[d] = v
     return Result(name or f"CM {int(round(w * 100))}/{int(round(100 - w * 100))}",
                   start, values, [(days[0], -budget)])
+
+
+def ten_month_trend_signal(
+    df: pd.DataFrame, days: pd.DatetimeIndex | None = None
+) -> pd.DataFrame:
+    """Point-in-time 10-month QQQ trend state for monthly decision days.
+
+    Each first-trading-day decision uses the previous completed month's
+    dividend-adjusted QQQ close and its trailing 10-month simple average.
+    """
+    from data import decision_days
+
+    if days is None:
+        days = decision_days(df, str(df.index[0].date()), str(df.index[-1].date()))
+    month_end = df["qqq"].resample("ME").last().dropna()
+    monthly = pd.DataFrame(
+        {
+            "signal_price": month_end,
+            "sma10": month_end.rolling(10, min_periods=10).mean(),
+        }
+    )
+    rows = []
+    for decision_day in days:
+        available = monthly.loc[monthly.index < decision_day].dropna()
+        if available.empty:
+            raise ValueError(
+                f"10-month trend signal unavailable before {decision_day.date()}"
+            )
+        signal_month, row = available.iloc[-1].name, available.iloc[-1]
+        rows.append(
+            {
+                "decision_day": decision_day,
+                "signal_month": signal_month,
+                "signal_price": float(row["signal_price"]),
+                "sma10": float(row["sma10"]),
+                "above": bool(row["signal_price"] >= row["sma10"]),
+                "distance_pct": float(row["signal_price"] / row["sma10"] - 1.0),
+            }
+        )
+    return pd.DataFrame(rows).set_index("decision_day")
+
+
+def ten_month_trend(
+    df: pd.DataFrame,
+    start: str,
+    end: str,
+    budget: float = 100_000.0,
+    risk_on_weight: float = 1.0,
+    transaction_cost_bps: float = 10.0,
+    name: str | None = None,
+) -> Result:
+    """Monthly QQQ / T-bill trend strategy with a configurable risk-on cap.
+
+    The signal is evaluated with the previous completed month, executed on
+    the first trading day, and charged ``transaction_cost_bps`` on turnover.
+    Above the average, QQQ is rebalanced to ``risk_on_weight``; below it,
+    QQQ is reduced to zero and the portfolio holds T-bills.
+    """
+    from data import decision_days
+
+    if not 0.0 <= risk_on_weight <= 1.0:
+        raise ValueError("risk_on_weight must be between 0 and 1")
+
+    days = decision_days(df, start, end)
+    signals = ten_month_trend_signal(df, days)
+    dayset = set(days)
+    idx = df.index[(df.index >= days[0]) & (df.index <= pd.Timestamp(end))]
+
+    q_sh = 0.0
+    cash = budget
+    values = pd.Series(0.0, index=idx)
+    previous_target: float | None = None
+    for d in idx:
+        if d != days[0]:
+            cash *= (1.0 + float(df.at[d, "tbill"])) ** (1 / 252)
+        px = float(df.at[d, "qqq"])
+        if d in dayset:
+            target = risk_on_weight if bool(signals.at[d, "above"]) else 0.0
+            gross_value = q_sh * px + cash
+            current_weight = q_sh * px / gross_value if gross_value > 0 else 0.0
+            turnover = (
+                0.0 if previous_target is None else abs(target - current_weight)
+            )
+            net_value = gross_value * (
+                1.0 - turnover * transaction_cost_bps / 10_000.0
+            )
+            q_sh = target * net_value / px
+            cash = (1.0 - target) * net_value
+            previous_target = target
+        values.loc[d] = q_sh * px + cash
+
+    return Result(
+        name or f"10-month trend {int(round(risk_on_weight * 100))}/0",
+        start,
+        values,
+        [(days[0], -budget)],
+        diag={
+            "signals": signals,
+            "risk_on_weight": risk_on_weight,
+            "transaction_cost_bps": transaction_cost_bps,
+        },
+    )
 
 
 # ---------------------------------------------------------------------------

@@ -1,0 +1,98 @@
+{
+  "retrieved_at_utc": "2026-08-04T13:12:08.778595+00:00",
+  "frequency": "monthly analysis; NFCI source is weekly and aggregated later",
+  "sources": [
+    {
+      "id": "fama_french_factors_monthly",
+      "url": "https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/ftp/F-F_Research_Data_Factors_CSV.zip",
+      "description_url": "https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/data_library/f-f_factors.html",
+      "rows": 1200,
+      "start": "1926-07-31",
+      "end": "2026-06-30",
+      "path": "data/crash_signal/fama_french_factors_monthly.csv",
+      "notes": "Market total return is Mkt-RF + RF; all values converted to decimals."
+    },
+    {
+      "id": "BAA10YM",
+      "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=BAA10YM",
+      "description_url": "https://fred.stlouisfed.org/series/BAA10YM",
+      "description": "Moody's Baa yield minus 10-year Treasury, monthly",
+      "rows": 880,
+      "start": "1953-04-01",
+      "end": "2026-07-01",
+      "path": "data/crash_signal/fred_BAA10YM.csv",
+      "notes": "FRED observations are cached as published; historical revisions may remain."
+    },
+    {
+      "id": "GS10",
+      "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=GS10",
+      "description_url": "https://fred.stlouisfed.org/series/GS10",
+      "description": "10-year Treasury constant maturity yield, monthly",
+      "rows": 880,
+      "start": "1953-04-01",
+      "end": "2026-07-01",
+      "path": "data/crash_signal/fred_GS10.csv",
+      "notes": "FRED observations are cached as published; historical revisions may remain."
+    },
+    {
+      "id": "TB3MS",
+      "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=TB3MS",
+      "description_url": "https://fred.stlouisfed.org/series/TB3MS",
+      "description": "3-month Treasury bill secondary-market yield, monthly",
+      "rows": 1111,
+      "start": "1934-01-01",
+      "end": "2026-07-01",
+      "path": "data/crash_signal/fred_TB3MS.csv",
+      "notes": "FRED observations are cached as published; historical revisions may remain."
+    },
+    {
+      "id": "UNRATE",
+      "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=UNRATE",
+      "description_url": "https://fred.stlouisfed.org/series/UNRATE",
+      "description": "U.S. unemployment rate, monthly",
+      "rows": 941,
+      "start": "1948-01-01",
+      "end": "2026-06-01",
+      "path": "data/crash_signal/fred_UNRATE.csv",
+      "notes": "FRED observations are cached as published; historical revisions may remain."
+    },
+    {
+      "id": "NFCI",
+      "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=NFCI",
+      "description_url": "https://fred.stlouisfed.org/series/NFCI",
+      "description": "Chicago Fed National Financial Conditions Index, weekly",
+      "rows": 2899,
+      "start": "1971-01-08",
+      "end": "2026-07-24",
+      "path": "data/crash_signal/fred_NFCI.csv",
+      "notes": "FRED observations are cached as published; historical revisions may remain."
+    },
+    {
+      "id": "USREC",
+      "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=USREC",
+      "description_url": "https://fred.stlouisfed.org/series/USREC",
+      "description": "NBER-based U.S. recession indicator, monthly",
+      "rows": 2060,
+      "start": "1854-12-01",
+      "end": "2026-07-01",
+      "path": "data/crash_signal/fred_USREC.csv",
+      "notes": "FRED observations are cached as published; historical revisions may remain."
+    },
+    {
+      "id": "shiller_cape_monthly",
+      "url": "https://www.multpl.com/shiller-pe/table/by-month",
+      "description_url": "https://www.econ.yale.edu/~shiller/data.htm",
+      "rows": 1867,
+      "start": "1871-02-28",
+      "end": "2026-08-31",
+      "path": "data/crash_signal/shiller_cape_monthly.csv",
+      "notes": "Current monthly table is mirrored by multpl; methodology and long-run series provenance are Robert Shiller's Yale data."
+    }
+  ],
+  "known_limitations": [
+    "UNRATE and some FRED history can be revised; this is not an ALFRED vintage panel.",
+    "BAA10YM is a long-history proxy for the research literature's excess bond premium.",
+    "CAPE after Yale's latest complete workbook uses a public mirror.",
+    "NBER recession dates are retrospective labels and are never used by the strategy."
+  ]
+}

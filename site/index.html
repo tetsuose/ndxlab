@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ndxlab — a 75/25 Nasdaq plan, rebalanced monthly, tracked live</title>
-<meta name="description" content="A fixed-mix Nasdaq plan — 75% QQQ, 25% T-bills — rebalanced mechanically once a month and tracked in public. Set your own budget, start date and mix to model it.">
+<title>ndxlab — 10-Month SMA Constant-Mix</title>
+<meta name="description" content="A hypothetical 10-Month SMA Constant-Mix research model for QQQ and T-bills, updated from public market data.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>📈</text></svg>">
 <style>
 :root{
@@ -32,6 +32,15 @@ html{scroll-behavior:smooth}
 body{font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
   background:var(--page);color:var(--ink-1);line-height:1.6;
   -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+body::before{content:"";position:fixed;inset:0;z-index:100;pointer-events:none;opacity:0;
+  border:2px solid transparent;transition:opacity .35s ease}
+body.trend-exit::before{opacity:1;border-color:rgba(193,62,62,.42);
+  box-shadow:inset 0 0 26px rgba(193,62,62,.28),inset 0 0 72px rgba(193,62,62,.13);
+  animation:exitGlow 2.4s ease-in-out infinite}
+@keyframes exitGlow{
+  0%,100%{border-color:rgba(193,62,62,.30);box-shadow:inset 0 0 22px rgba(193,62,62,.20),inset 0 0 60px rgba(193,62,62,.09)}
+  50%{border-color:rgba(193,62,62,.65);box-shadow:inset 0 0 34px rgba(193,62,62,.38),inset 0 0 92px rgba(193,62,62,.17)}
+}
 h1,h2,.brand,.serif{font-family:ui-serif,Georgia,"Times New Roman",serif;font-weight:600;letter-spacing:-.01em}
 .wrap{max-width:1040px;margin:0 auto;padding:0 20px 72px}
 
@@ -45,8 +54,8 @@ h1,h2,.brand,.serif{font-family:ui-serif,Georgia,"Times New Roman",serif;font-we
 .top nav{margin-left:auto;display:flex;gap:20px;flex-wrap:wrap}
 .top nav a{font-size:13.5px;color:var(--ink-2);text-decoration:none;transition:color .2s}
 .top nav a:hover{color:var(--acc-deep)}
-.top nav a.live{display:inline-flex;align-items:center;gap:6px;color:var(--acc-deep);font-weight:600}
-.top nav a.live::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--acc);animation:pulse 2.4s ease-out infinite}
+.top nav a.signal{display:inline-flex;align-items:center;gap:6px;color:var(--acc-deep);font-weight:600}
+.top nav a.signal::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--acc);animation:pulse 2.4s ease-out infinite}
 
 /* hero */
 .hero{padding:60px 0 4px}
@@ -57,6 +66,15 @@ h1,h2,.brand,.serif{font-family:ui-serif,Georgia,"Times New Roman",serif;font-we
 .hero>*:nth-child(2){animation-delay:.07s}
 .hero>*:nth-child(3){animation-delay:.14s}
 @keyframes rise{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+
+.evidence{display:grid;grid-template-columns:1.35fr repeat(3,1fr);gap:1px;margin-top:30px;
+  border:1px solid var(--border);border-radius:14px;overflow:hidden;background:var(--border);box-shadow:var(--shadow)}
+.evidence>div{background:var(--surface-1);padding:16px 18px;min-width:0}
+.evidence .context{font-size:13px;color:var(--ink-2)}
+.evidence .context b{display:block;color:var(--ink-1);font-size:14px;margin-bottom:3px}
+.evidence .metric .k{font-size:10.5px;letter-spacing:.05em;text-transform:uppercase;color:var(--ink-mut);font-weight:700}
+.evidence .metric .v{font-size:22px;line-height:1.15;margin-top:4px;font-weight:650;font-variant-numeric:tabular-nums}
+.evidence .metric .d{font-size:11px;color:var(--ink-mut);margin-top:3px}
 
 .eyebrow2{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-mut);font-weight:600;margin:52px 0 2px}
 h2{font-size:22px;margin:4px 0 8px;scroll-margin-top:70px}
@@ -103,6 +121,8 @@ input[type=range]{accent-color:var(--acc);width:100%}
 .action{margin-top:16px;padding:14px 16px;border-radius:11px;background:var(--acc-soft);border:1px solid var(--border)}
 .action .lbl{font-size:11.5px;letter-spacing:.05em;text-transform:uppercase;color:var(--acc-deep);font-weight:700}
 .action .txt{font-size:16px;margin-top:3px}
+.action.exit{background:rgba(193,62,62,.09);border-color:rgba(193,62,62,.35)}
+.action.exit .lbl,.action.exit .txt{color:var(--bad)}
 
 /* tiles */
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-top:14px}
@@ -171,6 +191,8 @@ footer{margin-top:56px;color:var(--ink-mut);font-size:12px;border-top:1px solid 
   .money input{font-size:20px}
   #wealthChart{overflow-x:visible}
   #wealthChart svg{min-width:0}   /* mobile chart is drawn to fit the screen — no scroll */
+  .evidence{grid-template-columns:1fr 1fr}
+  .evidence .context{grid-column:1/-1}
 }
 @media (prefers-reduced-motion: reduce){
   *,*::before,*::after{animation:none!important;transition:none!important}
@@ -185,34 +207,42 @@ footer{margin-top:56px;color:var(--ink-mut);font-size:12px;border-top:1px solid 
   <div class="topin">
     <a class="brand" href="./">ndx<em>lab</em></a>
     <nav>
-      <a href="#plan">Plan</a>
+      <a href="#plan">Scenario</a>
       <a class="hide-sm" href="#now">This month</a>
       <a class="hide-sm" href="#wealth">Wealth</a>
       <a href="#ledger">Ledger</a>
-      <a class="live" href="#now">Live</a>
+      <a class="signal" href="#now">Signal</a>
     </nav>
   </div>
 </header>
 
 <div class="wrap">
   <section class="hero">
-    <div class="eyebrow">Rules-based investing · tracked in public</div>
-    <h1>A rules-only Nasdaq plan, tracked live.</h1>
-    <p class="sub">75% QQQ, 25% T-bills, one mechanical rebalance on the first trading day of each month —
-    no signals, no discretion, ever. Set your own budget, start date and mix below to model it.
-    Data through <span id="asOf"></span>, refreshed daily.</p>
+    <div class="eyebrow">Rules-based investing · public research model</div>
+    <h1>One combined rule. Zero discretion.</h1>
+    <p class="sub"><b>10-Month SMA Constant-Mix:</b> above the average, restore your chosen
+    QQQ / T-bill mix; below it, hold 0% QQQ / 100% T-bills. Decisions execute on the first trading day of each
+    month. Data through <span id="asOf"></span>, refreshed daily.</p>
   </section>
 
-  <div class="eyebrow2 reveal">Design your plan</div>
-  <h2 id="plan" class="reveal">Budget, start &amp; mix</h2>
+  <div class="evidence reveal" aria-label="Long-history research summary">
+    <div class="context"><b>Long-history check · broad U.S. equities</b>
+      1963-05 to 2026-06 · 758 months · 100% equities above the 10-month average, 100% T-bills below it · next-month execution · 10bp turnover cost.</div>
+    <div class="metric"><div class="k">Max drawdown</div><div class="v">50.31% → 24.48%</div><div class="d">buy &amp; hold → trend rule</div></div>
+    <div class="metric"><div class="k">Annualized return</div><div class="v">10.85% → 10.04%</div><div class="d">lower return, much lower drawdown</div></div>
+    <div class="metric"><div class="k">Calmar ratio</div><div class="v">0.216 → 0.410</div><div class="d">return per unit of max drawdown</div></div>
+  </div>
+
+  <div class="eyebrow2 reveal">Explore a scenario</div>
+  <h2 id="plan" class="reveal">Hypothetical capital, start &amp; mix</h2>
   <div class="card reveal">
     <div class="controls">
       <div class="ctrl">
-        <label for="budgetInput">Total budget</label>
-        <div class="money"><span>$</span><input id="budgetInput" type="number" min="50000" max="100000000" step="10000" value="1000000"></div>
+        <label for="budgetInput">Hypothetical capital</label>
+        <div class="money"><span>$</span><input id="budgetInput" type="number" min="50000" max="100000000" step="10000" value="100000"></div>
       </div>
-      <div class="ctrl mixctrl">
-        <label for="mixSlider">Equity weight — <b id="mixVal">75 / 25</b></label>
+      <div class="ctrl mixctrl" id="mixControl">
+        <label for="mixSlider"><span id="mixLabel">Risk-on target</span> — <b id="mixVal">75 / 25</b></label>
         <input type="range" id="mixSlider" min="0" max="100" step="5" value="75" aria-label="Equity weight percent">
       </div>
       <div class="ctrl">
@@ -223,7 +253,7 @@ footer{margin-top:56px;color:var(--ink-mut);font-size:12px;border-top:1px solid 
         <label for="startSlider">Or scrub the start — <b id="startLabel"></b></label>
         <input type="range" id="startSlider" min="0" step="1">
       </div>
-      <button class="pill" id="resetBtn" hidden>↺ Reset to live plan</button>
+      <button class="pill" id="resetBtn" hidden>↺ Reset reference scenario</button>
     </div>
     <p class="note" id="planNote"></p>
     <div class="deployed">
@@ -232,17 +262,17 @@ footer{margin-top:56px;color:var(--ink-mut);font-size:12px;border-top:1px solid 
     </div>
   </div>
 
-  <div class="eyebrow2 reveal">The live heartbeat</div>
-  <h2 id="now" class="reveal">This month’s action</h2>
+  <div class="eyebrow2 reveal">Public market signal</div>
+  <h2 id="now" class="reveal">Current model action</h2>
   <div class="card reveal" id="trackerCard"></div>
 
   <div class="eyebrow2 reveal">The outcome</div>
-  <h2 id="wealth" class="reveal">Total wealth <span class="tag" id="wealthTag" hidden>scenario</span></h2>
+  <h2 id="wealth" class="reveal">Modeled wealth <span class="tag" id="wealthTag" hidden>scenario</span></h2>
   <div class="tiles reveal" id="statTiles"></div>
   <div class="card chartbox reveal" style="margin-top:12px">
     <div class="legend">
-      <span><i style="background:var(--s-sig)"></i>The plan</span>
-      <span><i style="background:var(--s-qqq)"></i>Same budget → 100% QQQ</span>
+      <span><i style="background:var(--s-sig)"></i><span id="planLegend">Model scenario</span></span>
+      <span><i style="background:var(--s-qqq)"></i>Same hypothetical capital → 100% QQQ</span>
       <span><i style="background:repeating-linear-gradient(90deg,var(--ink-mut) 0 4px,transparent 4px 7px)"></i>NDX price · shape only</span>
     </div>
     <div id="wealthChart"></div>
@@ -254,28 +284,29 @@ footer{margin-top:56px;color:var(--ink-mut);font-size:12px;border-top:1px solid 
     <p class="note" id="chartNote"></p>
   </div>
 
-  <div class="eyebrow2 reveal">Every move, on the record</div>
-  <h2 id="ledger" class="reveal">Monthly ledger</h2>
+  <div class="eyebrow2 reveal">Every modeled move</div>
+  <h2 id="ledger" class="reveal">Simulated monthly ledger</h2>
   <div class="card reveal" style="overflow-x:auto">
     <div style="max-height:400px;overflow-y:auto" tabindex="0" role="region" aria-label="Monthly ledger, scrollable">
       <table id="ledgerTable">
-        <thead><tr><th>Decision day</th><th>Action</th><th>Trade</th><th>QQQ</th><th>Cash</th><th>Total wealth</th></tr></thead>
+        <thead><tr><th>Decision day</th><th>Action</th><th>Trade</th><th>Cost</th><th>QQQ</th><th>Cash</th><th>Total wealth</th></tr></thead>
         <tbody></tbody>
       </table>
     </div>
-    <p class="note">One row per decision day, newest first. The only trade is the monthly rebalance back to the target mix.</p>
+    <p class="note" id="ledgerNote">One row per decision day, newest first.</p>
   </div>
 
   <details class="block reveal" id="rules">
-    <summary><span class="t">How the rules work</span><span class="hint">one target mix, one monthly action, zero discretion</span></summary>
+    <summary><span class="t">How the rule works</span><span class="hint">one monthly signal, one target allocation, zero discretion</span></summary>
     <div class="body">
-      <p class="lead">On the first decision day, <b>75% of the budget buys QQQ</b>; the other 25% sits in cash
-      earning the 3-month T-bill rate. On the first trading day of every month after that, the portfolio trades
-      back to exactly 75/25 — <b>selling QQQ after it rises, buying QQQ after it falls</b>. That is the whole strategy.</p>
-      <p class="lead" style="margin-top:10px">The equity weight is the only parameter, and it is a <b>drawdown-tolerance choice,
-      not an optimization</b>: return-per-drawdown is nearly flat across 70–85% equity, so pick the mix whose worst
-      case you can actually hold — the slider spans 40/60 to 100/0; 75/25 is the live plan.</p>
-      <p class="note"><b>Why this replaced the previous plan (2026-07):</b> deploying the whole budget at once beat
+      <p class="lead"><b>10-Month SMA Constant-Mix:</b> compare the previous completed month's
+      dividend-adjusted QQQ close with its trailing 10-month simple average. At or above the average, rebalance to the
+      selected QQQ / T-bill target on the next month's first trading day. Below the average, sell QQQ and hold 100%
+      3-month T-bills.</p>
+      <p class="lead" style="margin-top:10px">The reference risk-on target is <b>75% QQQ / 25% T-bills</b>. The slider
+      changes that risk-on target; the risk-off target remains <b>0% QQQ / 100% T-bills</b>. Trades are charged 10
+      basis points per 100% of portfolio turnover. The target is a drawdown-tolerance choice, not an optimized forecast.</p>
+      <p class="note"><b>Why the model specification changed (2026-07):</b> deploying the whole hypothetical capital at once beat
       spreading it over 60 months in about 4 of 5 historical windows, and at matched average exposure a mechanical
       cash buffer protected the worst cases better than the signal-driven reserve it replaces — the signals fired
       at a real bottom exactly once in 27 years (2008-11 … 2009-04) and spent the reserve mid-crash in 2000–2002.</p>
@@ -283,31 +314,37 @@ footer{margin-top:56px;color:var(--ink-mut);font-size:12px;border-top:1px solid 
   </details>
 
   <details class="block reveal">
-    <summary><span class="t">The honest caveats</span><span class="hint">what this plan does not protect — read before copying it</span></summary>
+    <summary><span class="t">The honest caveats</span><span class="hint">what this model does not protect</span></summary>
     <div class="body">
       <ul class="findings" style="padding-left:20px">
         <li><b>Single-index concentration is the unhedged tail.</b> The equity side is 100% Nasdaq-100. A Japan-1989-style
           multi-decade stagnation is not fixed by rebalancing, by schedules, or by signals — only by diversification,
-          which this plan deliberately does not do. That is a conscious bet, stated here so it stays conscious.</li>
-        <li><b>The cash buffer is bounded insurance, not a floor.</b> At 75/25 the typical 5-year max drawdown is
-          about −27%, and the worst-5%-of-starts drawdown is about −68% (NDX history, 1999–2026). Rebalancing
-          buys into crashes; it does not stop them.</li>
-        <li><b>The evidence is one historical path.</b> Overlapping backtest windows on a 40-year sample in which the
-          Nasdaq drifted up ~10%+ a year. “Deploy at once beats spreading” is conditional on that drift continuing.</li>
-        <li><b>Rebalancing sells winners.</b> Taxes and trading frictions are not modeled; in a taxable account the
-          monthly sell leg has a real cost.</li>
+          which this model deliberately does not do. That concentration is an explicit research assumption.</li>
+        <li><b>Risk control has a return cost.</b> In the 1963–2026 broad-market check, the trend rule reduced annualized
+          return from 10.85% to 10.04% and terminal wealth from 668.8× to 421.0×. It nearly doubled the Calmar ratio,
+          not terminal wealth.</li>
+        <li><b>The website and the long-history check use different equity series.</b> The research panel uses a broad
+          U.S. equity total-return proxy. The interactive scenario uses QQQ from 2000 onward and defaults to a 75%
+          risk-on cap. Its full available history produced a −27.5% monthly drawdown versus −79.6% for 100% QQQ,
+          with terminal wealth 17% lower. Neither path establishes a future outcome.</li>
+        <li><b>Turnover and tax matter.</b> The simulations include 10bp per 100% of portfolio turnover, while taxes,
+          bid-ask spread, fund fees and execution delay remain unmodeled. The broad-market trend rule turned over
+          about 146% of portfolio value per year on average.</li>
+        <li><b>The trend rule can whipsaw.</b> The 8–12 month stability study found similar historical drawdown control,
+          while the best-returning lookback changed across eras. Ten months is a fixed research choice, not a uniquely optimal parameter.</li>
         <li><b>Monthly granularity.</b> Curves and drawdowns use one point per decision day; true intraday drawdowns run deeper.</li>
-        <li><b>Contract history.</b> 2026-07: the original signal-driven plan (three signals, TQQQ sleeve, 20% + 60-month
-          schedule) was retired after a lump-sum re-test and replaced by this constant mix. The old spec lives on in the
-          repo’s research log and git history.</li>
-        <li><b>A backtest is not the future.</b> This is public tracking of personal research — not investment advice.</li>
+        <li><b>Specification history.</b> The original three-signal model, TQQQ sleeve and 60-month deployment schedule
+          were retired after independent re-tests. A fixed 75/25 mix followed. The current page adds the 10-month
+          trend exit after a separate 1963–2026 broad-market study. Every version remains in the repository history.</li>
+        <li><b>A backtest is not the future.</b> This is public quantitative research. All capital, holdings and trades shown are hypothetical — not investment advice.</li>
       </ul>
     </div>
   </details>
 
   <footer>
-    Data: Yahoo Finance (dividend-adjusted) · CBOE VIX · FRED DGS3MO · multpl.com CAPE (Shiller, an S&amp;P 500 proxy).
-    The signal panel is observational only and uses data through the prior close. The browser simulator is
+    Data: Yahoo Finance (dividend-adjusted) · Kenneth French Data Library · CBOE VIX · FRED DGS3MO · multpl.com CAPE (Shiller, an S&amp;P 500 proxy).
+    The legacy three-signal lamps are observational only. The 10-month SMA rule uses the previous completed month
+    and executes on the next decision day. The browser simulator is
     cross-checked month by month against the Python engine (relative error &lt; 2e-3).<br><br>
     <b>Not investment advice.</b>
   </footer>
@@ -317,7 +354,7 @@ footer{margin-top:56px;color:var(--ink-mut);font-size:12px;border-top:1px solid 
 
 <script src="sim.js"></script>
 <script>
-const LIVE = { start: "2026-07-01", budget: 1_000_000, w: 0.75 };
+const REFERENCE = { start: "2026-07-01", budget: 100_000, w: 0.75, strategy: "trend10" };
 const fmt$ = v => v >= 1e6 ? "$"+(v/1e6).toFixed(v>=1e7?1:2)+"M" : "$"+Math.round(v/1e3)+"k";
 const fmtFull = v => "$"+Math.round(v).toLocaleString("en-US");
 const fmtSign = v => (v>=0?"+":"−")+"$"+Math.round(Math.abs(v)).toLocaleString("en-US");
@@ -326,8 +363,11 @@ const mixLabel = w => Math.round(w*100)+" / "+Math.round(100-w*100);
 const REDUCED = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const ACT = {
   DEPLOY:"Deploy: buy QQQ", BUY:"Rebalance: buy QQQ", SELL:"Rebalance: sell QQQ",
+  TREND_DEPLOY_QQQ:"Trend: deploy to QQQ", TREND_DEPLOY_CASH:"Trend: deploy to T-bills",
+  TREND_ENTER:"Trend: enter QQQ", TREND_EXIT:"Trend: move to T-bills",
+  TREND_HOLD_QQQ:"Trend: hold QQQ", TREND_HOLD_CASH:"Trend: hold T-bills",
 };
-let DB, MONTHS, IDX = {}, LIVE_IDX, i0, budget = LIVE.budget, w = LIVE.w, lastR = null;
+let DB, MONTHS, IDX = {}, REFERENCE_IDX, i0, budget = REFERENCE.budget, w = REFERENCE.w, lastR = null;
 
 fetch("data.json").then(r=>r.json()).then(d=>{ DB=d; init(); })
   .catch(e=>{ console.error(e);
@@ -337,7 +377,7 @@ fetch("data.json").then(r=>r.json()).then(d=>{ DB=d; init(); })
 function init(){
   MONTHS = DB.sim.months;
   MONTHS.forEach((m,i)=>{ IDX[m.slice(0,7)] = i; });
-  LIVE_IDX = MONTHS.indexOf(LIVE.start);
+  REFERENCE_IDX = MONTHS.indexOf(REFERENCE.start);
   document.getElementById("asOf").textContent = DB.tracker.as_of;
   buildTracker();
 
@@ -352,16 +392,17 @@ function init(){
   cs.addEventListener("input", ()=>setStart(+cs.value, false));   // chart-bottom slider, linked to the controls
   mi.addEventListener("change", ()=>{ const k=IDX[mi.value]; if(k!=null) setStart(k, true); else mi.value=MONTHS[i0].slice(0,7); });
   bi.addEventListener("input", ()=>{ const v=+bi.value; if(v>=5e4 && v<=1e8){ budget=v; render(false); } });
-  bi.addEventListener("change", ()=>{ budget=Math.min(1e8,Math.max(5e4,(+bi.value)||LIVE.budget)); bi.value=budget; render(true); });
+  bi.addEventListener("change", ()=>{ budget=Math.min(1e8,Math.max(5e4,(+bi.value)||REFERENCE.budget)); bi.value=budget; render(true); });
   const mx = document.getElementById("mixSlider");
   mx.addEventListener("input", ()=>setMix(+mx.value/100, false));
   mx.addEventListener("change", ()=>setMix(+mx.value/100, true));
   document.getElementById("resetBtn").addEventListener("click", ()=>{
-    budget=LIVE.budget; bi.value=LIVE.budget; setMix(LIVE.w, false, true); setStart(LIVE_IDX, true);
+    budget=REFERENCE.budget; bi.value=REFERENCE.budget;
+    setMix(REFERENCE.w, false, true); setStart(REFERENCE_IDX, true);
   });
 
   setStart(0, true);         // default view = full-history dry run of the same spec
-  buildLiveBar();            // the real live plan's state (fixed, independent of the knobs)
+  buildReferenceBar();       // fixed hypothetical reference, independent of the scenario controls
   let rt;                    // re-fit the chart geometry when the viewport crosses the mobile breakpoint (rotation)
   addEventListener("resize", ()=>{ clearTimeout(rt); rt=setTimeout(()=>{ if(lastR) drawWealthChart(lastR, i0, false); }, 160); });
   setupReveal();
@@ -369,11 +410,16 @@ function init(){
 
 function setMix(newW, animate, skipRender){
   w = newW;
+  syncMixControl();
+  if(!skipRender) render(animate);
+}
+
+function syncMixControl(){
   const mx = document.getElementById("mixSlider");
   mx.value = Math.round(w*100);
-  mx.setAttribute("aria-valuetext", mixLabel(w));
+  mx.setAttribute("aria-valuetext", "Risk-on "+mixLabel(w));
+  document.getElementById("mixLabel").textContent = "Risk-on target";
   document.getElementById("mixVal").textContent = mixLabel(w);
-  if(!skipRender) render(animate);
 }
 
 function setStart(idx, animate){
@@ -390,35 +436,39 @@ function setStart(idx, animate){
 }
 
 function render(animate){
-  const r = ndxSim.runSim(DB.sim, i0, budget, w);
-  const live = (i0 === LIVE_IDX && budget === LIVE.budget && w === LIVE.w);
+  const r = ndxSim.runSim(DB.sim, i0, budget, w, REFERENCE.strategy);
+  const reference = (i0 === REFERENCE_IDX && budget === REFERENCE.budget && w === REFERENCE.w);
 
   document.getElementById("startLabel").textContent = MONTHS[i0].slice(0,7);
-  document.getElementById("resetBtn").hidden = live;
+  document.getElementById("resetBtn").hidden = reference;
   const tag = document.getElementById("wealthTag");
-  tag.hidden = live; tag.textContent = live ? "" : "backtest · from "+MONTHS[i0].slice(0,7);
+  tag.hidden = reference; tag.textContent = reference ? "hypothetical reference" : "backtest · from "+MONTHS[i0].slice(0,7);
+  document.getElementById("planLegend").textContent = `10-Month SMA Constant-Mix · ${Math.round(w*100)}/0`;
+  document.getElementById("ledgerNote").textContent =
+    "One row per decision day, newest first. The signal uses the previous completed month; trades include 10bp per 100% of portfolio turnover.";
   document.getElementById("planNote").innerHTML =
-    `Day one buys <b>${fmtFull(w*budget)}</b> of QQQ (${Math.round(w*100)}% of budget); <b>${fmtFull((1-w)*budget)}</b> stays in T-bills. `+
-    `Every month after that trades back to exactly <b>${mixLabel(w)}</b> — nothing else, ever. ` +
-    (live ? "<b style='color:var(--acc-deep)'>● This is the live plan.</b>"
-          : `You’re modeling ${mixLabel(w)} from ${MONTHS[i0].slice(0,7)} — the live plan is $1M at 75/25 from 2026-07.`);
+    `The previous completed month's QQQ close sets the next target: <b>at or above its 10-month average → ${mixLabel(w)}</b>; `+
+    `<b>below → 0 / 100</b>. You’re modeling this combined rule from ${MONTHS[i0].slice(0,7)}. `+
+    (reference ? "<b style='color:var(--acc-deep)'>● Hypothetical reference scenario; no real account or holdings.</b>"
+               : `The reference scenario uses hypothetical $100k with a 75/25 risk-on target from the model's 2026-07 start.`);
 
   lastR = r;
-  buildStats(r, live);
+  buildTracker();
+  buildStats(r);
   drawWealthChart(r, i0, animate);
   buildLedger(r);
 }
 
-function buildLiveBar(){
-  const r = ndxSim.runSim(DB.sim, LIVE_IDX, LIVE.budget, LIVE.w);
+function buildReferenceBar(){
+  const r = ndxSim.runSim(DB.sim, REFERENCE_IDX, REFERENCE.budget, REFERENCE.w, REFERENCE.strategy);
   const last = r.ledger[r.ledger.length-1];
   const eqShare = last.q / last.V;
   const bar = document.getElementById("planBar");
   bar.innerHTML = `<div style="width:0;background:var(--acc)"></div><div style="flex:1;background:var(--grid)"></div>`;
   requestAnimationFrame(()=>{ bar.firstElementChild.style.width = (eqShare*100).toFixed(2)+"%"; });
   document.getElementById("deployLbl").innerHTML =
-    `<b>Live plan</b> — ${fmtFull(LIVE.budget)} deployed ${LIVE.start.slice(0,7)} at ${mixLabel(LIVE.w)} · `+
-    `today QQQ ${pct(eqShare)} · cash ${pct(1-eqShare)} · month ${r.ledger.length} of the plan`;
+    `<b>Hypothetical reference</b> — ${fmtFull(REFERENCE.budget)} modeled from ${REFERENCE.start.slice(0,7)} at ${mixLabel(REFERENCE.w)} · `+
+    `modeled QQQ ${pct(eqShare)} · cash ${pct(1-eqShare)} · month ${r.ledger.length}`;
 }
 
 function setupReveal(){
@@ -430,28 +480,34 @@ function setupReveal(){
 }
 
 function buildTracker(){
-  const t = DB.tracker, f = t.flags;
+  const t = DB.tracker, f = t.flags, tr = t.trend10;
+  const trendTarget = tr && tr.above ? mixLabel(REFERENCE.w) : "0 / 100";
+  const exitSignal = Boolean(tr && !tr.above);
+  document.body.classList.toggle("trend-exit", exitSignal);
   const lamp = (on, label, val) =>
     `<span role="group" aria-label="${label} signal ${on?"on":"off"}, ${val}"><span class="lamp${on?" on":""}" aria-hidden="true"></span><span style="color:${on?"var(--ink-1)":"var(--ink-mut)"}">${label} <span style="color:var(--ink-mut)">${val}</span></span></span>`;
   document.getElementById("trackerCard").innerHTML = `
     <div style="font-size:13px;color:var(--ink-mut)">Decision day <b style="color:var(--ink-2)">${t.decision_day}</b> · data through ${t.as_of} · refreshed every trading day</div>
-    <div class="action"><div class="lbl">This month’s action</div>
-      <div class="txt">Rebalance to ${mixLabel(LIVE.w)} on the first trading day — mechanical, unconditional.</div></div>
+    ${tr ? `<div class="action${exitSignal ? " exit" : ""}"${exitSignal ? ' role="alert"' : ""}>
+      <div class="lbl">10-Month SMA Constant-Mix · ${tr.signal_month} signal · current model</div>
+      <div class="txt"><b>${tr.above ? `Risk on — rebalance to ${trendTarget}` : "Exit signal — sell QQQ and hold 100% T-bills"}</b></div>
+      <div class="note" style="margin-top:3px">QQQ ${tr.price.toFixed(2)} vs 10-month average ${tr.sma.toFixed(2)} · ${tr.distance_pct>=0?"+":""}${(tr.distance_pct*100).toFixed(1)}%</div>
+    </div>` : ""}
     <div class="lampline">
       ${lamp(f.cape_cheap, "Valuation cheap", `CAPE pct ${(t.cape_pct*100).toFixed(0)}%`)}
       ${lamp(f.dd_deep, "Deep drawdown", `${(t.dd2y*100).toFixed(1)}% vs 2y high`)}
       ${lamp(f.vix_panic, "Panic", `VIX ${t.vix5.toFixed(1)}`)}
     </div>
-    <p class="note">The three market lamps are kept for observation only — since 2026-07 they do not move money.</p>`;
+    <p class="note">The three legacy market lamps remain observational. The 10-month SMA state above is the reference model's only allocation signal.</p>`;
 }
 
-function buildStats(r, live){
+function buildStats(r){
   const W = r.terminal, Wq = r.benchTerminal;
   const gain = W - budget;
   const irr = isFinite(r.irr) ? pct(r.irr) : "—";
   const irrQ = isFinite(r.benchIrr) ? pct(r.benchIrr) : "—";
   document.getElementById("statTiles").innerHTML = [
-    ["Total wealth", fmtFull(W), `100% QQQ, same budget: ${fmtFull(Wq)}`, true],
+    ["Modeled wealth", fmtFull(W), `100% QQQ, same hypothetical capital: ${fmtFull(Wq)}`, true],
     ["vs QQQ", (W/Wq).toFixed(2)+"×", `gain ${fmtSign(gain)}`, false],
     ["Annualized (XIRR)", irr, irr==="—" ? "window under a month" : `QQQ: ${irrQ}`, false],
     ["Max drawdown", pct(r.mdd), `QQQ: ${pct(r.benchMdd)}`, false],
@@ -471,8 +527,10 @@ function buildStats(r, live){
 function buildLedger(r){
   document.querySelector("#ledgerTable tbody").innerHTML = r.ledger.slice().reverse().map(e=>
     `<tr><td>${MONTHS[e.i]}</td>
-      <td class="act">${ACT[e.act]||e.act}</td>
-      <td>${fmtFull(e.amt)}</td>
+      <td class="act">${e.act.startsWith("TREND_")
+        ? (e.targetWeight > 0 ? `Trend on: target ${mixLabel(e.targetWeight)}` : "Trend off: target 0 / 100")
+        : (ACT[e.act]||e.act)}</td>
+      <td>${fmtFull(e.amt)}</td><td>${e.cost ? fmtFull(e.cost) : "—"}</td>
       <td>${fmtFull(e.q)}</td><td>${fmtFull(e.cash)}</td><td><b>${fmtFull(e.V)}</b></td></tr>`
   ).join("");
 }
@@ -480,6 +538,7 @@ function buildLedger(r){
 function drawWealthChart(r, i0, animate){
   const cont=document.getElementById("wealthChart"), tt=document.getElementById("tt");
   const n = r.vals.length;
+  const planName = `10-Month SMA Constant-Mix (${Math.round(r.w*100)}/0)`;
   // portrait phones: a narrow, taller viewBox with bigger relative fonts fits one
   // screen (no horizontal scroll) and stays legible; wide screens keep the roomy layout.
   const mob = window.innerWidth <= 560;
@@ -509,7 +568,7 @@ function drawWealthChart(r, i0, animate){
     }
   }
   s+=`<line x1="${L}" x2="${W-R}" y1="${H-B}" y2="${H-B}" stroke="var(--axis)"/>`;
-  const series=[["The plan",r.vals,"var(--s-sig)",""],["QQQ",r.bench,"var(--s-qqq)",""]];
+  const series=[[planName,r.vals,"var(--s-sig)",""],["QQQ",r.bench,"var(--s-qqq)",""]];
   if(ndxLine) series.push(["NDX",ndxLine,"var(--ink-mut)","5 4"]);
   const ends=[];
   series.forEach(([label,vals,color,dash])=>{
@@ -543,7 +602,7 @@ function drawWealthChart(r, i0, animate){
     hair.setAttribute("x1",x(i)); hair.setAttribute("x2",x(i)); hair.setAttribute("opacity",".6");
     tt.style.display="block";
     tt.innerHTML=`<div style="color:var(--ink-2);margin-bottom:4px">${MONTHS[i0+i]}</div>
-      <div class="row"><span style="color:var(--s-sig)">The plan</span><b>${fmtFull(r.vals[i])}</b></div>
+      <div class="row"><span style="color:var(--s-sig)">${planName}</span><b>${fmtFull(r.vals[i])}</b></div>
       <div class="row"><span style="color:var(--s-qqq)">QQQ</span><b>${fmtFull(r.bench[i])}</b></div>`+
       (ndxLine?`<div class="row"><span style="color:var(--ink-mut)">NDX</span><b>${fmtFull(ndxLine[i])}</b></div>`:"")+
       `<div class="row"><span>cash leg</span><b>${fmtFull(r.ledger[i].cash)}</b></div>`;
@@ -556,8 +615,9 @@ function drawWealthChart(r, i0, animate){
   hit.addEventListener("pointerleave",hide);
   hit.addEventListener("pointercancel",hide);
   document.getElementById("chartNote").textContent =
-    "Total wealth = QQQ leg + cash leg (cash earns the 3-month T-bill). Benchmark puts the whole budget into QQQ "+
-    "on day one; the dashed line is the price-only NDX for shape. Monthly points.";
+    "Total wealth = QQQ leg + cash leg (cash earns the 3-month T-bill). "+
+    "The combined rule includes 10bp per 100% of portfolio turnover. "+
+    "Benchmark puts the whole budget into QQQ on day one; the dashed line is the price-only NDX for shape. Monthly points.";
 }
 
 function niceLogTicks(lo,hi){

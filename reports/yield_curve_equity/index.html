@@ -1,0 +1,761 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>美国国债收益率曲线倒挂与股指</title>
+  <style>
+    :root {
+      --ink: #132238;
+      --muted: #617087;
+      --navy: #173f6d;
+      --teal: #0f766e;
+      --amber: #b66a17;
+      --red: #b43b45;
+      --paper: #f6f3ed;
+      --card: #fffdf9;
+      --line: #d9d6cf;
+      --soft-blue: #eaf1f7;
+      --soft-teal: #e6f2ef;
+      --soft-amber: #f8eddd;
+      --soft-red: #f8e8e8;
+      --shadow: 0 16px 46px rgba(25, 43, 66, 0.08);
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      color: var(--ink);
+      background: var(--paper);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      line-height: 1.68;
+    }
+    a { color: var(--navy); text-decoration-thickness: 1px; text-underline-offset: 3px; }
+    a:hover { color: var(--teal); }
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 20px;
+      padding: 10px max(24px, calc((100vw - 1180px) / 2));
+      background: rgba(246, 243, 237, 0.94);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid rgba(19, 34, 56, 0.09);
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .topbar strong { color: var(--ink); letter-spacing: 0.04em; }
+    .topbar nav { display: flex; gap: 16px; }
+    .topbar nav a { color: var(--muted); text-decoration: none; }
+    .hero {
+      background:
+        radial-gradient(circle at 82% 15%, rgba(44, 126, 122, 0.18), transparent 28%),
+        linear-gradient(135deg, #102a49 0%, #173f6d 62%, #195d67 100%);
+      color: white;
+      padding: 72px 24px 62px;
+    }
+    .hero-inner { max-width: 1180px; margin: 0 auto; }
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 18px;
+      color: #cfe8e4;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+    }
+    .eyebrow::before { content: ""; width: 28px; height: 2px; background: #7dd3c7; }
+    h1 {
+      max-width: 900px;
+      margin: 0 0 20px;
+      font-family: ui-serif, "Songti SC", "Noto Serif CJK SC", Georgia, serif;
+      font-size: clamp(38px, 6vw, 70px);
+      line-height: 1.08;
+      font-weight: 720;
+      letter-spacing: -0.035em;
+    }
+    .dek {
+      max-width: 860px;
+      margin: 0;
+      color: #dfe9f2;
+      font-size: clamp(17px, 2vw, 22px);
+      line-height: 1.65;
+    }
+    .hero-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px 28px;
+      margin-top: 34px;
+      color: #bbd0df;
+      font-size: 13px;
+    }
+    main { max-width: 1180px; margin: 0 auto; padding: 42px 24px 90px; }
+    .callout {
+      display: grid;
+      grid-template-columns: 160px 1fr;
+      gap: 28px;
+      margin: -78px 0 34px;
+      padding: 30px;
+      background: var(--card);
+      border: 1px solid rgba(19, 34, 56, 0.08);
+      border-radius: 18px;
+      box-shadow: var(--shadow);
+      position: relative;
+    }
+    .callout-label { color: var(--amber); font-size: 12px; font-weight: 800; letter-spacing: 0.11em; text-transform: uppercase; }
+    .callout p { margin: 0; font-size: 18px; line-height: 1.75; }
+    .callout strong { color: var(--navy); }
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+      margin: 34px 0 58px;
+    }
+    .metric {
+      padding: 22px;
+      background: rgba(255, 253, 249, 0.72);
+      border-top: 3px solid var(--navy);
+      border-radius: 4px 4px 14px 14px;
+    }
+    .metric.teal { border-color: var(--teal); }
+    .metric.amber { border-color: var(--amber); }
+    .metric.red { border-color: var(--red); }
+    .metric .label { color: var(--muted); font-size: 12px; font-weight: 700; letter-spacing: 0.05em; }
+    .metric .value { margin: 7px 0 2px; font-family: ui-serif, Georgia, serif; font-size: 31px; line-height: 1.1; font-weight: 760; }
+    .metric .note { color: var(--muted); font-size: 12px; }
+    section { margin: 58px 0; }
+    .section-head {
+      display: grid;
+      grid-template-columns: 170px 1fr;
+      gap: 28px;
+      margin-bottom: 26px;
+      padding-top: 18px;
+      border-top: 1px solid var(--line);
+    }
+    .kicker { color: var(--amber); font-size: 12px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; }
+    h2 { margin: -5px 0 8px; font-size: clamp(28px, 4vw, 42px); line-height: 1.2; letter-spacing: -0.02em; }
+    .section-head p { max-width: 760px; margin: 0; color: var(--muted); font-size: 15px; }
+    h3 { margin: 0 0 10px; font-size: 19px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 18px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+    .card {
+      padding: 24px;
+      background: var(--card);
+      border: 1px solid rgba(19, 34, 56, 0.08);
+      border-radius: 14px;
+      box-shadow: 0 8px 24px rgba(25, 43, 66, 0.04);
+    }
+    .card p { margin: 0; color: #39495f; }
+    .tag {
+      display: inline-block;
+      margin-bottom: 12px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: var(--soft-blue);
+      color: var(--navy);
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.05em;
+    }
+    .tag.inference { background: var(--soft-amber); color: #8e4e0c; }
+    .tag.scenario { background: var(--soft-teal); color: var(--teal); }
+    .transmission { display: grid; gap: 12px; }
+    .channel {
+      display: grid;
+      grid-template-columns: 42px repeat(5, minmax(0, 1fr));
+      align-items: center;
+      background: var(--card);
+      border: 1px solid rgba(19, 34, 56, 0.08);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+    .channel .rank { align-self: stretch; display: grid; place-items: center; color: white; background: var(--navy); font-weight: 800; }
+    .channel .step { position: relative; padding: 15px 18px; border-left: 1px solid var(--line); font-size: 13px; }
+    .channel .step:not(:last-child)::after { content: "→"; position: absolute; right: -8px; top: 50%; z-index: 2; transform: translateY(-50%); width: 16px; color: var(--amber); background: var(--card); text-align: center; font-weight: 800; }
+    .channel .step b { display: block; margin-bottom: 4px; color: var(--muted); font-size: 10px; letter-spacing: 0.07em; text-transform: uppercase; }
+    .chart-card { padding: 26px 22px 18px; background: #fff; border: 1px solid rgba(19, 34, 56, 0.08); border-radius: 16px; box-shadow: var(--shadow); }
+    .timeline-card { margin-bottom: 22px; padding: 26px 22px 18px; background: #fff; border: 1px solid rgba(19, 34, 56, 0.08); border-radius: 16px; box-shadow: var(--shadow); }
+    .timeline-scroll { overflow-x: auto; overflow-y: hidden; }
+    #cycleTimeline { min-width: 980px; width: 100%; height: auto; display: block; }
+    .chart-head { display: flex; justify-content: space-between; gap: 20px; align-items: flex-end; margin-bottom: 12px; }
+    .chart-head p { margin: 0; color: var(--muted); font-size: 12px; }
+    .legend { display: flex; flex-wrap: wrap; gap: 12px; color: var(--muted); font-size: 12px; }
+    .legend span { display: inline-flex; align-items: center; gap: 6px; }
+    .legend i { width: 18px; height: 3px; border-radius: 2px; background: var(--navy); }
+    .legend .teal-line { background: var(--teal); }
+    .milestone-key i { position: relative; width: 12px; height: 12px; background: none; }
+    .milestone-key .bar-key { width: 20px; height: 6px; border-radius: 4px; background: var(--navy); }
+    .milestone-key .diamond-key { width: 9px; height: 9px; background: var(--teal); transform: rotate(45deg); }
+    .milestone-key .triangle-key { width: 0; height: 0; border-left: 6px solid transparent; border-right: 6px solid transparent; border-bottom: 11px solid var(--amber); }
+    .milestone-key .circle-key { border: 2px solid var(--navy); border-radius: 50%; background: white; }
+    .milestone-key .square-key { border: 2px solid var(--red); background: white; }
+    #eventChart { width: 100%; height: auto; display: block; }
+    .chart-note { margin: 4px 8px 0; color: var(--muted); font-size: 12px; }
+    .finding-strip { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px; margin-top: 18px; overflow: hidden; border-radius: 12px; background: var(--line); }
+    .finding { padding: 18px; background: var(--card); }
+    .finding b { display: block; margin-bottom: 4px; color: var(--navy); font-size: 22px; }
+    .finding span { color: var(--muted); font-size: 12px; }
+    .table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 14px; background: var(--card); }
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    th { padding: 13px 14px; color: #41546d; background: var(--soft-blue); text-align: left; font-size: 11px; letter-spacing: 0.02em; white-space: nowrap; }
+    td { padding: 13px 14px; border-top: 1px solid var(--line); vertical-align: top; }
+    tbody tr:hover { background: rgba(234, 241, 247, 0.45); }
+    .pos { color: var(--teal); font-weight: 700; }
+    .neg { color: var(--red); font-weight: 700; }
+    .small { color: var(--muted); font-size: 12px; }
+    .scenario-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+    .scenario-card { padding: 24px; border-radius: 14px; background: var(--card); border: 1px solid rgba(19, 34, 56, 0.08); }
+    .scenario-card.base { border-top: 4px solid var(--teal); }
+    .scenario-card.bear { border-top: 4px solid var(--red); }
+    .scenario-card.rate { border-top: 4px solid var(--amber); }
+    .scenario-card ul, .monitor-list { margin: 12px 0 0; padding-left: 19px; }
+    .scenario-card li, .monitor-list li { margin: 7px 0; }
+    .monitor-list { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px 34px; list-style-position: outside; }
+    .quote {
+      margin: 32px 0;
+      padding: 28px 30px;
+      background: var(--soft-amber);
+      border-left: 5px solid var(--amber);
+      border-radius: 6px 14px 14px 6px;
+      font-family: ui-serif, "Songti SC", Georgia, serif;
+      font-size: 22px;
+      line-height: 1.62;
+    }
+    .sources { font-size: 13px; color: var(--muted); }
+    .sources ol { padding-left: 20px; }
+    .sources li { margin: 8px 0; }
+    .method-box { padding: 22px; background: #eef2f3; border-radius: 12px; color: #45546a; font-size: 13px; }
+    .final-call {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 28px;
+      align-items: center;
+      padding: 30px;
+      color: white;
+      background: linear-gradient(135deg, #173f6d, #0f5f62);
+      border-radius: 16px;
+    }
+    .final-call h3 { font-size: 25px; }
+    .final-call p { margin: 0; color: #d7e9e8; }
+    .posture { padding: 10px 14px; border: 1px solid rgba(255,255,255,.35); border-radius: 999px; white-space: nowrap; font-size: 12px; font-weight: 800; }
+    footer { max-width: 1180px; margin: 0 auto; padding: 0 24px 45px; color: var(--muted); font-size: 11px; }
+    @media (max-width: 900px) {
+      .topbar nav { display: none; }
+      .callout, .section-head { grid-template-columns: 1fr; gap: 10px; }
+      .metrics, .finding-strip { grid-template-columns: repeat(2, 1fr); }
+      .grid-2, .grid-3, .scenario-grid { grid-template-columns: 1fr; }
+      .channel { grid-template-columns: 38px 1fr; }
+      .channel .step { grid-column: 2; border-top: 1px solid var(--line); border-left: 1px solid var(--line); }
+      .channel .rank { grid-row: 1 / 6; }
+      .channel .step:not(:last-child)::after { content: "↓"; right: auto; left: 18px; top: auto; bottom: -13px; transform: none; }
+      .monitor-list { grid-template-columns: 1fr; }
+      .final-call { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 560px) {
+      .hero { padding-top: 54px; }
+      .metrics, .finding-strip { grid-template-columns: 1fr; }
+      .callout { margin-top: -58px; padding: 23px; }
+      main { padding-left: 16px; padding-right: 16px; }
+      .chart-head { display: block; }
+      .legend { margin-top: 10px; }
+    }
+    @media print {
+      .topbar { display: none; }
+      body { background: white; }
+      .hero { print-color-adjust: exact; }
+      .callout { margin-top: 20px; box-shadow: none; }
+      .card, .chart-card { box-shadow: none; break-inside: avoid; }
+      section { break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <strong>NDXLAB · MACRO / EQUITY RESEARCH</strong>
+    <nav>
+      <a href="#evidence">历史证据</a>
+      <a href="#mechanism">传导机制</a>
+      <a href="#current">当前判断</a>
+      <a href="#monitor">监控框架</a>
+      <a href="#sources">来源</a>
+    </nav>
+    <span>截至 2026-08-04</span>
+  </div>
+
+  <header class="hero">
+    <div class="hero-inner">
+      <div class="eyebrow">US Yield Curve × Equity Indices</div>
+      <h1>倒挂预警衰退，<br>却不会告诉你股市哪天见顶</h1>
+      <p class="dek">美国 10Y–3M 与 10Y–2Y 收益率曲线、标普 500 和纳斯达克综合指数的历史事件研究、传导机制与当前市场判断。</p>
+      <div class="hero-meta">
+        <span>研究对象：1959–2026 收益率曲线</span>
+        <span>股指：S&amp;P Composite / S&amp;P 500 / Nasdaq Composite</span>
+        <span>回报口径：价格指数，不含股息</span>
+        <span>证据等级：研究级</span>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <article class="callout">
+      <div class="callout-label">Executive Call</div>
+      <p><strong>倒挂是晚周期风险信号，不是机械卖出信号。</strong>八次“倒挂后出现 NBER 经济峰值”的样本中，倒挂到经济峰值的中位间隔为 10.5 个月；标普在倒挂后 6 个月的中位价格回报仍为 +4.3%，到第 17 个月附近才降至约 -8.7%。当前两条主要利差均已转正，同步增长与信用指标尚未确认衰退。合理姿态是 <strong>watchlist / wait for proof</strong>：等待盈利修正、信用利差、就业与市场宽度确认。</p>
+    </article>
+
+    <div class="metrics" aria-label="核心指标">
+      <div class="metric">
+        <div class="label">10Y–2Y · 2026-08-03</div>
+        <div class="value">+45 bp</div>
+        <div class="note">已非倒挂 · <a href="https://fred.stlouisfed.org/series/T10Y2Y">FRED</a></div>
+      </div>
+      <div class="metric teal">
+        <div class="label">10Y–3M · 2026-08-03</div>
+        <div class="value">+79 bp</div>
+        <div class="note">正斜率 · <a href="https://fred.stlouisfed.org/series/T10Y3M">FRED</a></div>
+      </div>
+      <div class="metric amber">
+        <div class="label">NY Fed · 未来 12 个月</div>
+        <div class="value">16.1%</div>
+        <div class="note">2027-06 衰退概率 · <a href="https://www.newyorkfed.org/medialibrary/media/research/capital_markets/prob_rec.pdf">官方模型</a></div>
+      </div>
+      <div class="metric red">
+        <div class="label">倒挂 → NBER 峰值</div>
+        <div class="value">10.5 月</div>
+        <div class="note">历史样本中位数 · 区间 5–16 月</div>
+      </div>
+    </div>
+
+    <section id="thesis">
+      <div class="section-head">
+        <div class="kicker">01 · Core Thesis</div>
+        <div>
+          <h2>三个结论，先把关系说清楚</h2>
+          <p>事实、推断与当前情景分开呈现。倒挂提高未来衰退和中期回撤的条件概率，无法单独决定股指短期方向。</p>
+        </div>
+      </div>
+      <div class="grid-3">
+        <div class="card">
+          <span class="tag">事实</span>
+          <h3>衰退预测优于择时</h3>
+          <p>纽约联储的经典指标是 10Y–3M 月均值，用于预测 12 个月后的衰退概率；文献常见有效窗口是未来 2–6 个季度。这个窗口远宽于交易择时需要的日期精度。</p>
+        </div>
+        <div class="card">
+          <span class="tag">事实</span>
+          <h3>股市可在倒挂后继续上涨</h3>
+          <p>八次衰退关联样本中，标普在倒挂后 6 个月有 5 次上涨；纳指在七个可用样本中有 5 次上涨。盈利和较低长端贴现率可在早期抵消紧缩风险。</p>
+        </div>
+        <div class="card">
+          <span class="tag inference">推断</span>
+          <h3>确认信号比零轴更重要</h3>
+          <p>曲线对股票的含义取决于倒挂/去倒挂由哪一端驱动，并要由 EPS 修正、信用、就业和市场宽度确认。单日穿越零点的信息量有限。</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="mechanism">
+      <div class="section-head">
+        <div class="kicker">02 · Transmission</div>
+        <div>
+          <h2>债市信号怎样传到股指</h2>
+          <p>股指价格由未来现金流、无风险贴现率和股权风险溢价共同决定。倒挂只覆盖这三者的一部分信息，因此短期方向可以相反。</p>
+        </div>
+      </div>
+      <div class="transmission">
+        <div class="channel">
+          <div class="rank">1</div>
+          <div class="step"><b>起点</b>短端利率高企</div>
+          <div class="step"><b>曲线</b>10Y–3M 倒挂</div>
+          <div class="step"><b>经济</b>融资与信贷趋紧</div>
+          <div class="step"><b>财务</b>需求 / EPS 下修</div>
+          <div class="step"><b>股指</b>ERP 上升、回撤</div>
+        </div>
+        <div class="channel">
+          <div class="rank">2</div>
+          <div class="step"><b>起点</b>增长担忧升温</div>
+          <div class="step"><b>曲线</b>长端率先下行</div>
+          <div class="step"><b>估值</b>贴现率暂时下降</div>
+          <div class="step"><b>盈利</b>随后转弱</div>
+          <div class="step"><b>股指</b>先涨后跌也合理</div>
+        </div>
+        <div class="channel">
+          <div class="rank">3</div>
+          <div class="step"><b>去倒挂</b>短端快速下跌</div>
+          <div class="step"><b>类型</b>牛市陡峭化</div>
+          <div class="step"><b>信号</b>预期紧急降息</div>
+          <div class="step"><b>确认</b>信用 / 就业恶化</div>
+          <div class="step"><b>股指</b>周期股先承压</div>
+        </div>
+        <div class="channel">
+          <div class="rank">4</div>
+          <div class="step"><b>去倒挂</b>长端利率上升</div>
+          <div class="step"><b>类型</b>熊市陡峭化</div>
+          <div class="step"><b>信号</b>期限溢价 / 通胀</div>
+          <div class="step"><b>财务</b>远期倍数承压</div>
+          <div class="step"><b>股指</b>纳指更敏感</div>
+        </div>
+      </div>
+    </section>
+
+    <section id="evidence">
+      <div class="section-head">
+        <div class="kicker">03 · Event Study</div>
+        <div>
+          <h2>每轮事件顺序，并不固定</h2>
+          <p>先用条状时间轴对齐倒挂、去倒挂、NBER 峰值、标普月频峰值与股灾／回撤底；再看八次衰退关联样本的股指中位路径。</p>
+        </div>
+      </div>
+      <div class="timeline-card">
+        <div class="chart-head">
+          <div>
+            <h3>各轮倒挂与股指周期里程碑</h3>
+            <p>横轴：相对首次 10Y–3M 月均倒挂的月数 · 每轮一条 · 月频标普价格</p>
+          </div>
+          <div class="legend milestone-key">
+            <span><i class="bar-key"></i>倒挂期</span>
+            <span><i class="diamond-key"></i>去倒挂</span>
+            <span><i class="triangle-key"></i>NBER 峰值</span>
+            <span><i class="circle-key"></i>股指峰值</span>
+            <span><i class="square-key"></i>股灾／回撤底</span>
+          </div>
+        </div>
+        <div class="timeline-scroll">
+          <svg id="cycleTimeline" viewBox="0 0 1200 690" role="img" aria-label="十轮收益率曲线倒挂、去倒挂、NBER峰值、标普峰值和股灾或回撤底的横向对比时间轴"></svg>
+        </div>
+        <p class="chart-note">窄屏可左右滑动。条带右端菱形代表首次去倒挂。1989、2019 和 2025 前后存在短暂反复；图中按周期合并规则处理。1966 为假信号；2022 行的峰值和低点属于倒挂前已经发生的股市下跌，不归类为倒挂后的股灾。</p>
+      </div>
+      <div class="grid-3" style="margin-bottom:22px">
+        <div class="card"><span class="tag">顺序差异</span><h3>股指可以先见顶</h3><p>1973 和 2022 行的标普月频峰值发生在 10Y–3M 倒挂之前，说明曲线并不总是最早的市场信号。</p></div>
+        <div class="card"><span class="tag inference">去倒挂含义</span><h3>转正并非风险结束</h3><p>2006 一轮在去倒挂后 4 个月股指才见顶，NBER 峰值再晚 2 个月；“曲线转正”仍处于风险窗口。</p></div>
+        <div class="card"><span class="tag scenario">当前轮次</span><h3>2022 信号尚未兑现</h3><p>本轮主倒挂已结束，暂时没有新的 NBER 峰值或倒挂后的股灾底，继续保留为开放样本。</p></div>
+      </div>
+
+      <div class="chart-card">
+        <div class="chart-head">
+          <div>
+            <h3>倒挂后的股指价格回报中位路径</h3>
+            <p>八次衰退关联事件归一为 0 · 标普样本数 8 · 纳指样本数 7</p>
+          </div>
+          <div class="legend">
+            <span><i></i>S&amp;P 中位数</span>
+            <span><i class="teal-line"></i>Nasdaq 中位数</span>
+            <span>阴影：25%–75%</span>
+          </div>
+        </div>
+        <svg id="eventChart" viewBox="0 0 960 430" role="img" aria-label="倒挂后36个月标普和纳斯达克价格回报中位路径"></svg>
+        <p class="chart-note">竖虚线为倒挂到 NBER 经济峰值的样本中位间隔 10.5 个月。2019 机械计入“命中”，但 COVID 并非曲线可预见的因果结果。</p>
+      </div>
+      <div class="finding-strip">
+        <div class="finding"><b>+4.3%</b><span>标普倒挂后 6 个月中位回报</span></div>
+        <div class="finding"><b>-8.7%</b><span>标普第 17 个月附近中位回报</span></div>
+        <div class="finding"><b>-24.8%</b><span>标普未来 36 个月最大回撤中位数</span></div>
+        <div class="finding"><b>-30.3%</b><span>纳指未来 36 个月最大回撤中位数</span></div>
+      </div>
+
+      <div class="quote">倒挂并未给出“今天卖出”的日期。它更像一个状态变化：未来一年左右，盈利与信用风险更值得被重新定价。</div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>倒挂起点</th><th>NBER 峰值 / 状态</th><th>领先月数</th><th>S&amp;P +6m</th><th>S&amp;P +12m</th><th>S&amp;P 36m 最大回撤</th><th>Nasdaq +6m</th><th>Nasdaq +12m</th><th>Nasdaq 36m 最大回撤</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td>1966-09</td><td>24 个月内无衰退</td><td>—</td><td class="pos">+14.9%</td><td class="pos">+23.1%</td><td class="neg">-11.6%</td><td>—</td><td>—</td><td>—</td></tr>
+            <tr><td>1968-12</td><td>1969-12</td><td>12</td><td class="neg">-6.9%</td><td class="neg">-14.5%</td><td class="neg">-29.0%</td><td>—</td><td>—</td><td>—</td></tr>
+            <tr><td>1973-06</td><td>1973-11</td><td>5</td><td class="neg">-9.6%</td><td class="neg">-14.3%</td><td class="neg">-38.9%</td><td class="neg">-8.7%</td><td class="neg">-24.8%</td><td class="neg">-49.9%</td></tr>
+            <tr><td>1978-11</td><td>1980-01</td><td>14</td><td class="pos">+5.3%</td><td class="pos">+9.5%</td><td class="neg">-12.8%</td><td class="pos">+14.6%</td><td class="pos">+25.8%</td><td class="neg">-19.4%</td></tr>
+            <tr><td>1980-10</td><td>1981-07</td><td>9</td><td class="pos">+3.2%</td><td class="neg">-8.0%</td><td class="neg">-19.4%</td><td class="pos">+12.4%</td><td class="pos">+1.3%</td><td class="neg">-25.1%</td></tr>
+            <tr><td>1989-06</td><td>1990-07</td><td>13</td><td class="pos">+7.7%</td><td class="pos">+11.3%</td><td class="neg">-14.8%</td><td class="pos">+4.5%</td><td class="pos">+6.2%</td><td class="neg">-30.3%</td></tr>
+            <tr><td>2000-07</td><td>2001-03</td><td>8</td><td class="neg">-9.3%</td><td class="neg">-18.2%</td><td class="neg">-43.7%</td><td class="neg">-26.4%</td><td class="neg">-46.2%</td><td class="neg">-72.1%</td></tr>
+            <tr><td>2006-08</td><td>2007-12</td><td>16</td><td class="pos">+12.2%</td><td class="pos">+13.0%</td><td class="neg">-50.8%</td><td class="pos">+10.6%</td><td class="pos">+18.9%</td><td class="neg">-51.8%</td></tr>
+            <tr><td>2019-06</td><td>2020-02 · COVID</td><td>8</td><td class="pos">+9.8%</td><td class="pos">+5.4%</td><td class="neg">-20.6%</td><td class="pos">+12.1%</td><td class="pos">+25.6%</td><td class="neg">-29.5%</td></tr>
+            <tr><td>2022-11</td><td>截至目前无新 NBER 峰值</td><td>—</td><td class="pos">+2.4%</td><td class="pos">+12.0%</td><td class="neg">-8.6%</td><td class="pos">+12.8%</td><td class="pos">+24.1%</td><td class="neg">-11.9%</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="small">事件表采用周期级首个持续倒挂起点并合并同一周期的短暂反复，避免重复计数。S&amp;P 在 2016 年前使用 Shiller 月均价格，2016 年后使用 FRED 月末价格；Nasdaq 使用月末收盘。最大回撤是从事件起点后滚动高点计算的 36 个月内峰谷跌幅。</p>
+    </section>
+
+    <section id="current">
+      <div class="section-head">
+        <div class="kicker">04 · Current State</div>
+        <div>
+          <h2>2026：已去倒挂，尚未得到衰退确认</h2>
+          <p>当前更接近“正斜率、长端主导的再陡峭化”。这会压缩长久期估值，仍无法单凭曲线判定衰退临近。</p>
+        </div>
+      </div>
+      <div class="grid-2">
+        <div class="card">
+          <span class="tag">事实</span>
+          <h3>曲线状态</h3>
+          <p>2026-08-03，10Y–2Y 为 +45bp，10Y–3M 为 +79bp。7 月再陡峭主要由长端收益率上升推动，属于偏熊市陡峭化；其直接股票含义更接近估值压力。</p>
+        </div>
+        <div class="card">
+          <span class="tag">事实</span>
+          <h3>同步衰退指标</h3>
+          <p>Chauvet–Piger 平滑衰退概率为 0.60%（2026-06），实时 Sahm 指标为 0.07，远低于 0.50 触发线；高收益债 OAS 为 2.84%。当前尚无信用与就业共振。</p>
+        </div>
+        <div class="card">
+          <span class="tag inference">市场推断</span>
+          <h3>股指正在定价什么</h3>
+          <p>标普 500 在 2026-08-03 收于 7,600.50，接近近期高位；纳指仍处高位但相对标普更弱。组合信号更接近“软着陆 + 盈利增长”，并非迫近衰退。</p>
+        </div>
+        <div class="card">
+          <span class="tag inference">未决问题</span>
+          <h3>真正需要验证什么</h3>
+          <p>若后续由 2Y/3M 快速下跌引发牛市陡峭化，同时 EPS、信用、就业和市场宽度恶化，旧倒挂信号才转化为更强的股票风险确认。</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="impact">
+      <div class="section-head">
+        <div class="kicker">05 · Equity Map</div>
+        <div>
+          <h2>影响最大的不是所有股票，而是融资与久期暴露</h2>
+          <p>下列为代表性指数和行业暴露，属于研究队列，不是具体证券结论。</p>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>优先级</th><th>暴露</th><th>机制</th><th>首先变化</th><th>判断</th><th>动作</th></tr></thead>
+          <tbody>
+            <tr><td>1</td><td>小盘 / 高杠杆周期</td><td>浮息成本、再融资和银行信贷</td><td>利息费用、收入、FCF</td><td>信用确认后偏空</td><td>watchlist</td></tr>
+            <tr><td>2</td><td>Nasdaq / 长久期成长</td><td>长实际利率与期限溢价</td><td>远期倍数、收入修正</td><td>熊市陡峭化下更脆弱</td><td>监控实际利率</td></tr>
+            <tr><td>3</td><td>银行</td><td>NIM 改善与存款、证券、信用成本对冲</td><td>NIM、拨备、资本</td><td>方向混合，不能机械做多</td><td>拆分资金与资产久期</td></tr>
+            <tr><td>4</td><td>S&amp;P 500</td><td>总需求、EPS 与股权风险溢价</td><td>EPS、forward P/E</td><td>需盈利和信用确认</td><td>wait for proof</td></tr>
+            <tr><td>5</td><td>质量 / 防御</td><td>现金流稳定、再融资依赖低</td><td>相对 EPS 韧性</td><td>增长冲击时相对受益</td><td>research queue</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="scenarios">
+      <div class="section-head">
+        <div class="kicker">06 · Scenarios</div>
+        <div>
+          <h2>去倒挂以后，看“哪一端在动”</h2>
+          <p>由于未提供宏观概率分布、盈利预测集或投资组合，本报告不分配主观概率，避免制造精确幻觉。</p>
+        </div>
+      </div>
+      <div class="scenario-grid">
+        <div class="scenario-card base">
+          <span class="tag scenario">软着陆</span>
+          <h3>温和正斜率</h3>
+          <ul>
+            <li>短端缓慢下降，10Y 稳定</li>
+            <li>Sahm 与信用保持低位</li>
+            <li>EPS 修正广度维持正值</li>
+            <li><strong>股指：</strong>盈利主导，可继续上涨</li>
+          </ul>
+        </div>
+        <div class="scenario-card bear">
+          <span class="tag" style="background:var(--soft-red);color:var(--red)">增长冲击</span>
+          <h3>牛市陡峭化</h3>
+          <ul>
+            <li>2Y / 3M 快速下跌</li>
+            <li>就业、信用、EPS 同步恶化</li>
+            <li>市场预期紧急降息</li>
+            <li><strong>股指：</strong>周期、小盘、银行先承压</li>
+          </ul>
+        </div>
+        <div class="scenario-card rate">
+          <span class="tag inference">期限溢价冲击</span>
+          <h3>熊市陡峭化</h3>
+          <ul>
+            <li>10Y 与实际收益率上升</li>
+            <li>信用和就业仍稳定</li>
+            <li>通胀 / 财政 / 供给因素主导</li>
+            <li><strong>股指：</strong>估值压缩，纳指更敏感</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section id="monitor">
+      <div class="section-head">
+        <div class="kicker">07 · Monitor</div>
+        <div>
+          <h2>把倒挂放进多信号框架</h2>
+          <p>研究动作的顺序：先拆曲线，再看信用与就业，最后用盈利和股市内部结构验证。</p>
+        </div>
+      </div>
+      <ol class="monitor-list">
+        <li><strong>曲线拆解：</strong>每周看 10Y、2Y、3M 各自方向，区分牛市与熊市陡峭化。</li>
+        <li><strong>信用：</strong>高收益 OAS、SLOOS、贷款增长和违约率。</li>
+        <li><strong>就业：</strong>初请、失业率、Sahm 以及非农扩散。</li>
+        <li><strong>盈利：</strong>标普 forward EPS 修正广度、利润率和小盘盈利。</li>
+        <li><strong>估值：</strong>10Y 实际收益率、期限溢价与 Nasdaq/S&amp;P 相对强弱。</li>
+        <li><strong>内部结构：</strong>等权/市值权重、上涨家数、52 周高点和小盘相对表现。</li>
+      </ol>
+      <div class="final-call" style="margin-top:30px">
+        <div>
+          <h3>底线判断</h3>
+          <p>倒挂对“未来衰退风险”有历史信息含量，对“股指明天是否下跌”的信息含量很低。当前先观察曲线再陡峭的驱动，并等待盈利、信用和就业给出方向一致的证据。</p>
+        </div>
+        <div class="posture">WATCHLIST · WAIT FOR PROOF</div>
+      </div>
+    </section>
+
+    <section id="sources">
+      <div class="section-head">
+        <div class="kicker">08 · Sources</div>
+        <div>
+          <h2>来源、口径与限制</h2>
+          <p>关键事实来自官方或一手数据。历史事件研究是本报告基于公开序列的复算结果。</p>
+        </div>
+      </div>
+      <div class="method-box">
+        <strong>方法。</strong>长期 10Y–3M 使用纽约联储同一月均口径：10 年期恒定到期收益率减去按债券等价收益率换算的 3 个月国库券利率。事件起点按周期合并持续倒挂，避免同一衰退周期重复计数。NBER 经济峰值作为衰退边界。价格回报不含股息；长期 S&amp;P 月均价格与近期月末收盘的时间基准略有差异。小样本、政策制度变化与 2019/COVID 的因果例外限制了外推能力。
+      </div>
+      <div class="sources">
+        <ol>
+          <li><a href="https://fred.stlouisfed.org/series/T10Y2Y">FRED 10Y–2Y</a>、<a href="https://fred.stlouisfed.org/series/T10Y3M">FRED 10Y–3M</a>、<a href="https://fred.stlouisfed.org/series/GS10">GS10</a>、<a href="https://fred.stlouisfed.org/series/TB3MS">TB3MS</a>。</li>
+          <li><a href="https://www.newyorkfed.org/research/capital_markets/ycfaq.html">纽约联储：收益率曲线领先指标</a>、<a href="https://www.newyorkfed.org/medialibrary/media/research/capital_markets/prob_rec.pdf">2026-07 最新概率图</a>、<a href="https://www.newyorkfed.org/medialibrary/media/research/current_issues/ci12-5.pdf">实时使用指南</a>。</li>
+          <li><a href="https://www.nber.org/research/data/us-business-cycle-expansions-and-contractions">NBER 美国商业周期日期</a>。</li>
+          <li><a href="https://www.econ.yale.edu/~shiller/data.htm">Robert Shiller / Yale 长期 S&amp;P 数据</a>、<a href="https://fred.stlouisfed.org/series/SP500">FRED S&amp;P 500</a>、<a href="https://fred.stlouisfed.org/series/NASDAQCOM">FRED Nasdaq Composite</a>。</li>
+          <li><a href="https://www.federalreserve.gov/econres/feds/files/2018055r1pap.pdf">Federal Reserve：近端远期利差与衰退/股票回报</a>、<a href="https://www.frbsf.org/research-and-insights/publications/economic-letter/2018/03/economic-forecasts-with-yield-curve/">FRBSF：倒挂领先期</a>。</li>
+          <li><a href="https://fred.stlouisfed.org/series/RECPROUSM156N">Chauvet–Piger 平滑衰退概率</a>、<a href="https://fred.stlouisfed.org/series/SAHMREALTIME">实时 Sahm 指标</a>、<a href="https://fred.stlouisfed.org/series/BAMLH0A0HYM2">美国高收益债 OAS</a>。</li>
+        </ol>
+      </div>
+    </section>
+  </main>
+
+  <footer>本报告为宏观与公共股票市场研究，不构成个性化投资建议。投资组合层面的 add / trim / hedge 判断需要持仓、基准、权重、成本和风险约束。</footer>
+
+  <script>
+    const chartData = {
+      spx: {
+        median: [0,1.4,1.1,1.7,4,3.7,4.3,3.1,1,-3.9,-0.7,-2.8,-1.3,2.8,-1.4,-6.2,-8.6,-8.7,-4.6,-5,-4.6,-3.5,-5.8,-4.2,0.7,0.3,-0.9,2.2,4.7,6,6.8,9.5,11.7,11.2,11,11.5,11.6],
+        p25: [0,0.9,-0.6,-0.8,-2.3,-2,-7.5,-9,-11,-11.5,-10.7,-10.9,-14.4,-16.4,-20.5,-19.3,-20.3,-23.8,-24.2,-26.2,-22.1,-20.7,-19.6,-15.7,-12.7,-11.9,-19.8,-22.3,-19.6,-18.7,-20.9,-16,-15,-12.5,-13.5,-16.5,-10.6],
+        p75: [0,2.4,5.4,4.6,6.1,7,8.2,7.9,3.7,6.8,7,8.7,10,11.9,17.6,13.8,10.7,7.5,7.4,7,15.6,18.9,21.4,21.9,23.5,23.3,25.3,23.6,24.8,24.9,25.6,31.3,29.9,30.4,25.1,28.2,28.7]
+      },
+      nasdaq: {
+        median: [0,4.3,5,6.9,4.7,8.2,10.6,10.9,7,0.1,1.5,5.4,6.2,4.5,1.6,-2.3,-6.9,-8.9,-4.2,-4.8,4.1,10.8,5,6.5,9.3,15.3,20.6,21,24.7,20.4,34.7,42.5,45.5,38.7,32.9,34.5,29.5],
+        p25: [0,3.1,1.7,1.3,3.1,-1.3,-2.1,-5.2,-4.4,-6.2,-8.7,-13.6,-11.8,-15,-25.3,-32.9,-29.8,-27.6,-27.4,-19.1,-19.4,-19.1,-15,-10.2,-2.7,-10.9,-21.5,-28,-25.8,-27.2,-30,-21.9,-16,-14.5,-13.4,-11.1,-9.3],
+        p75: [0,7.8,8.1,9.4,9.9,10.9,12.2,15.1,13.8,14.5,15.1,17.4,22.3,27.7,36,29.8,17.8,15.7,17.6,21,30.1,36.9,37.5,42.2,45.7,48.5,46.6,50.7,59.2,64.7,73.4,69,68.5,64.2,52.9,52.4,40.1]
+      }
+    };
+
+    const cycleData = [
+      {cycle:'1966 假信号', range:'66-09 → 67-03', deinv:6, nber:null, peak:null, bottom:null, dd:null},
+      {cycle:'1968–70', range:'68-12 → 70-03', deinv:15, nber:12, nberDate:'69-12', peak:0, peakDate:'68-12', bottom:18, bottomDate:'70-06', dd:-29.0},
+      {cycle:'1973–74', range:'73-06 → 74-10', deinv:16, nber:5, nberDate:'73-11', peak:-5, peakDate:'73-01', bottom:18, bottomDate:'74-12', dd:-43.4},
+      {cycle:'1978–80', range:'78-11 → 80-05', deinv:18, nber:14, nberDate:'80-01', peak:15, peakDate:'80-02', bottom:17, bottomDate:'80-04', dd:-10.7},
+      {cycle:'1980–82', range:'80-10 → 81-10', deinv:12, nber:9, nberDate:'81-07', peak:1, peakDate:'80-11', bottom:21, bottomDate:'82-07', dd:-19.4},
+      {cycle:'1989–90', range:'89-06 → 90-01', deinv:7, nber:13, nberDate:'90-07', peak:12, peakDate:'90-06', bottom:16, bottomDate:'90-10', dd:-14.8},
+      {cycle:'2000–03', range:'00-07 → 01-02', deinv:7, nber:8, nberDate:'01-03', peak:1, peakDate:'00-08', bottom:31, bottomDate:'03-02', dd:-43.7},
+      {cycle:'2006–09', range:'06-08 → 07-06', deinv:10, nber:16, nberDate:'07-12', peak:14, peakDate:'07-10', bottom:31, bottomDate:'09-03', dd:-50.8},
+      {cycle:'2019–20', range:'19-06 → 19-10', deinv:4, nber:8, nberDate:'20-02', peak:6, peakDate:'19-12', bottom:9, bottomDate:'20-03', dd:-20.0},
+      {cycle:'2022 未兑现', range:'22-11 → 24-12*', deinv:25, nber:null, peak:-10, peakDate:'22-01', bottom:-1, bottomDate:'22-10', dd:-18.5}
+    ];
+
+    (() => {
+      const svg = document.getElementById('cycleTimeline');
+      const NS = 'http://www.w3.org/2000/svg';
+      const W = 1200, H = 690, m = {l: 205, r: 34, t: 72, b: 54};
+      const xMin = -12, xMax = 36;
+      const rowH = 55;
+      const x = v => m.l + (v - xMin) / (xMax - xMin) * (W - m.l - m.r);
+      const y = i => m.t + i * rowH + 16;
+      const add = (tag, attrs = {}, text = '') => {
+        const el = document.createElementNS(NS, tag);
+        Object.entries(attrs).forEach(([k, v]) => el.setAttribute(k, v));
+        if (text) el.textContent = text;
+        svg.appendChild(el);
+        return el;
+      };
+      const triangle = (cx, cy, size = 7) => `${cx},${cy-size} ${cx-size},${cy+size} ${cx+size},${cy+size}`;
+      const diamond = (cx, cy, size = 7) => `${cx},${cy-size} ${cx+size},${cy} ${cx},${cy+size} ${cx-size},${cy}`;
+
+      add('rect', {x:0, y:0, width:W, height:H, fill:'#ffffff'});
+      cycleData.forEach((d, i) => {
+        const cy = y(i);
+        if (i % 2 === 0) add('rect', {x:0, y:cy-24, width:W, height:rowH, fill:'#faf9f6'});
+      });
+      [-12,-6,0,6,12,18,24,30,36].forEach(t => {
+        add('line', {x1:x(t), x2:x(t), y1:m.t-28, y2:H-m.b+2, stroke:t===0?'#173f6d':'#e7e6e2', 'stroke-width':t===0?1.8:1, 'stroke-dasharray':t===0?'5 4':'0'});
+        add('text', {x:x(t), y:31, 'text-anchor':'middle', fill:t===0?'#173f6d':'#68778a', 'font-size':11, 'font-weight':t===0?700:500}, t===0?'倒挂 0m':`${t>0?'+':''}${t}m`);
+      });
+      add('text', {x:m.l, y:52, fill:'#68778a', 'font-size':10}, '← 倒挂前');
+      add('text', {x:W-m.r, y:52, 'text-anchor':'end', fill:'#68778a', 'font-size':10}, '倒挂后 →');
+
+      cycleData.forEach((d, i) => {
+        const cy = y(i);
+        add('line', {x1:x(xMin), x2:x(xMax), y1:cy, y2:cy, stroke:'#d9d6cf', 'stroke-width':1});
+        add('text', {x:18, y:cy-3, fill:'#132238', 'font-size':13, 'font-weight':750}, d.cycle);
+        add('text', {x:18, y:cy+14, fill:'#68778a', 'font-size':10}, d.range);
+
+        add('rect', {x:x(0), y:cy-5, width:Math.max(3, x(d.deinv)-x(0)), height:10, rx:5, fill:'#173f6d', opacity:0.86});
+        add('line', {x1:x(0), x2:x(0), y1:cy-10, y2:cy+10, stroke:'#173f6d', 'stroke-width':2});
+        add('polygon', {points:diamond(x(d.deinv),cy,7), fill:'#0f766e', stroke:'#ffffff', 'stroke-width':1.5});
+
+        if (d.peak !== null) {
+          add('circle', {cx:x(d.peak), cy:cy-13, r:6.5, fill:'#ffffff', stroke:'#173f6d', 'stroke-width':2.2});
+          add('text', {x:x(d.peak), y:cy-23, 'text-anchor':'middle', fill:'#173f6d', 'font-size':9.5, 'font-weight':700}, d.peakDate);
+        }
+        if (d.nber !== null) {
+          add('polygon', {points:triangle(x(d.nber),cy+13,7), fill:'#b66a17', stroke:'#ffffff', 'stroke-width':1.2});
+          add('text', {x:x(d.nber), y:cy+31, 'text-anchor':'middle', fill:'#8e4e0c', 'font-size':9.5, 'font-weight':700}, d.nberDate);
+        }
+        if (d.bottom !== null) {
+          add('rect', {x:x(d.bottom)-6, y:cy-6, width:12, height:12, fill:'#ffffff', stroke:'#b43b45', 'stroke-width':2.2});
+          add('text', {x:x(d.bottom), y:cy-10, 'text-anchor':'middle', fill:'#b43b45', 'font-size':9.5, 'font-weight':700}, `${d.bottomDate} · ${d.dd}%`);
+        }
+      });
+
+      add('text', {x:18, y:H-18, fill:'#68778a', 'font-size':10}, '* 2024-12 首次去倒挂；2025 年短暂反复，之后稳定转正。');
+    })();
+
+    (() => {
+      const svg = document.getElementById('eventChart');
+      const NS = 'http://www.w3.org/2000/svg';
+      const W = 960, H = 430, m = {l: 62, r: 26, t: 24, b: 48};
+      const x = v => m.l + (v / 36) * (W - m.l - m.r);
+      const yMin = -40, yMax = 80;
+      const y = v => m.t + (yMax - v) / (yMax - yMin) * (H - m.t - m.b);
+      const add = (tag, attrs = {}, text = '') => {
+        const el = document.createElementNS(NS, tag);
+        Object.entries(attrs).forEach(([k, v]) => el.setAttribute(k, v));
+        if (text) el.textContent = text;
+        svg.appendChild(el);
+        return el;
+      };
+      const path = arr => arr.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
+      const band = (lo, hi) => {
+        const upper = hi.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
+        const lower = lo.slice().reverse().map((v, j) => `L${x(lo.length - 1 - j).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
+        return `${upper}${lower}Z`;
+      };
+
+      add('rect', {x: 0, y: 0, width: W, height: H, fill: '#ffffff'});
+      [-40,-20,0,20,40,60,80].forEach(t => {
+        add('line', {x1: m.l, x2: W - m.r, y1: y(t), y2: y(t), stroke: t === 0 ? '#8995a4' : '#e8e7e3', 'stroke-width': t === 0 ? 1.5 : 1, 'stroke-dasharray': t === 0 ? '5 5' : '0'});
+        add('text', {x: m.l - 10, y: y(t) + 4, 'text-anchor': 'end', fill: '#68778a', 'font-size': 11}, `${t}%`);
+      });
+      [0,6,12,18,24,30,36].forEach(t => {
+        add('line', {x1: x(t), x2: x(t), y1: m.t, y2: H - m.b, stroke: '#f0efec', 'stroke-width': 1});
+        add('text', {x: x(t), y: H - 20, 'text-anchor': 'middle', fill: '#68778a', 'font-size': 11}, `${t}m`);
+      });
+
+      add('path', {d: band(chartData.spx.p25, chartData.spx.p75), fill: '#173f6d', opacity: 0.10});
+      add('path', {d: band(chartData.nasdaq.p25, chartData.nasdaq.p75), fill: '#0f766e', opacity: 0.08});
+      add('path', {d: path(chartData.spx.median), fill: 'none', stroke: '#173f6d', 'stroke-width': 3.2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round'});
+      add('path', {d: path(chartData.nasdaq.median), fill: 'none', stroke: '#0f766e', 'stroke-width': 3.2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round'});
+
+      const recessionX = x(10.5);
+      add('line', {x1: recessionX, x2: recessionX, y1: m.t, y2: H - m.b, stroke: '#b66a17', 'stroke-width': 1.5, 'stroke-dasharray': '4 5'});
+      add('rect', {x: recessionX + 8, y: 30, width: 124, height: 34, rx: 6, fill: '#f8eddd'});
+      add('text', {x: recessionX + 18, y: 45, fill: '#8e4e0c', 'font-size': 10, 'font-weight': 700}, 'NBER 峰值中位');
+      add('text', {x: recessionX + 18, y: 58, fill: '#8e4e0c', 'font-size': 11}, '10.5 个月');
+      add('text', {x: 15, y: 18, fill: '#68778a', 'font-size': 11}, '回报');
+    })();
+  </script>
+</body>
+</html>

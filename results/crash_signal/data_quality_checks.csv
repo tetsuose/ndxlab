@@ -1,0 +1,16 @@
+check,status,evidence,severity_if_failed
+monthly_index_unique,pass,duplicate months=0,critical
+market_return_identity,pass,market_return == Mkt-RF + RF,critical
+evaluation_inputs_complete,pass,missing cells after readiness gate=0,critical
+monthly_return_range,pass,max absolute monthly market return=22.6%,high
+prefix_invariance_no_future_thresholds,pass,max score difference across prefix reruns=0.0,critical
+one_month_execution_lag,pass,month-t signal is applied to month-(t+1) return,critical
+crash_event_market_return_identity,pass,max |buy-and-hold event return - market drawdown|=2.22e-16,critical
+single_month_unemployment_imputation,caveat,single-month UNRATE observations carried forward=1,medium
+unemployment_vintage_risk,caveat,"UNRATE is lagged for release timing, but FRED history includes revisions.",medium
+credit_proxy_risk,caveat,"BAA10YM is a long-history credit proxy, not the Fed excess bond premium.",medium
+recession_label_separation,pass,"USREC is used only in charts and event context, never in score construction.",critical
+trend_lookback_common_sample,pass,unique month counts across 8–12m variants=1,critical
+trend_lookback_set_complete,pass,"lookbacks=[8, 9, 10, 11, 12]",critical
+ten_month_baseline_identity,pass,max CAGR/MDD difference=0,critical
+trend_bootstrap_repetitions_complete,pass,"2,000 twelve-month block draws for 8m, 9m, 11m, and 12m vs 10m",high
