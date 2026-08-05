@@ -47,4 +47,13 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: npx -y wrangler@latest pages deploy site --project-name ndxlab --branch main --commit-dirty=true
+        run: |
+          production_branch="$(
+            curl --fail --silent --show-error \
+              --header "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
+              "https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/pages/projects/ndxlab" |
+              python -c 'import json, sys; print(json.load(sys.stdin)["result"]["production_branch"])'
+          )"
+          test -n "${production_branch}"
+          echo "Deploying Cloudflare Pages production branch: ${production_branch}"
+          npx -y wrangler@latest pages deploy site --project-name ndxlab --branch "${production_branch}" --commit-dirty=true
