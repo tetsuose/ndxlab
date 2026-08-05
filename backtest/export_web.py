@@ -105,11 +105,11 @@ def main() -> None:
 
 
 def add_sim_and_tracker(out: dict) -> None:
-    """Inputs for the 10-Month SMA Constant-Mix simulator.
+    """Inputs for the 10-Month SMA entry-mix simulator.
 
-    The reference risk-on target is 75/25 QQQ/T-bills; the risk-off target is
-    0/100. The three legacy valuation/drawdown/volatility lamps remain
-    observational.
+    The reference entry preference is 75/25 QQQ/T-bills; it is restored only
+    on initial entry or re-entry. The risk-off allocation is 0/100. The three
+    legacy valuation/drawdown/volatility lamps remain observational.
     """
     from combined import P, add_rolling_signals
     from data import decision_days
@@ -161,7 +161,7 @@ def add_sim_and_tracker(out: dict) -> None:
             "sma": round(float(latest_trend["sma10"]), 4),
             "distance_pct": round(float(latest_trend["distance_pct"]), 6),
             "above": bool(latest_trend["above"]),
-            "target_equity_weight": 0.75 if bool(latest_trend["above"]) else 0.0,
+            "entry_equity_weight": 0.75,
         },
         "flags": {
             "cape_cheap": bool(lastrow["cape_pct"] < P["cape_cheap"]),

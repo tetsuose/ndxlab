@@ -2,12 +2,14 @@
   "use strict";
 
   // Mirrors the Python fixed-mix and 10-month-trend engines. Fixed mix
-  // rebalances to `w` every month. Trend rebalances to `w` while the signal
-  // is on and to zero QQQ while it is off. Cash compounds at the 3M t-bill
-  // factor (res_factor). Cross-checked in backtest/test_sim_parity.py.
+  // rebalances to `w` every month. `trend10` also restores `w` monthly while
+  // its signal is on; `trend10_entry` restores `w` only on initial entry or
+  // re-entry. Both trend modes exit QQQ fully while off. Cash compounds at
+  // the 3M t-bill factor (res_factor). Cross-checked in test_sim_parity.py.
   function runSim(sim, i0, budget, w, strategy) {
     strategy = strategy || "fixed";
-    var isTrend = strategy === "trend10";
+    var isTrend = strategy === "trend10" || strategy === "trend10_entry";
+    var rebalanceWhileOn = strategy !== "trend10_entry";
     if (!(w >= 0 && w <= 1)) throw new Error("equity weight must be between 0 and 1");
     if (isTrend && (!sim.trend10 || sim.trend10.length !== sim.months.length)) {
       throw new Error("10-month SMA signal data are unavailable");
@@ -17,7 +19,7 @@
     var cash = isTrend ? budget : (1 - w) * budget;
     var qb = budget / sim.qqq[i0];      // benchmark: whole budget into QQQ
     var vals = [], bench = [], ledger = [];
-    var previousTarget = null;
+    var previousSignal = null;
 
     for (var i = i0; i < N; i++) {
       if (i > i0) cash *= sim.res_factor[i - 1];
@@ -25,20 +27,27 @@
       var V = q * qq + cash;
       var act, amt, cost = 0, targetWeight;
       if (isTrend) {
-        targetWeight = sim.trend10[i] ? w : 0;
+        var signalOn = Boolean(sim.trend10[i]);
+        targetWeight = signalOn ? w : 0;
         var currentWeight = V > 0 ? q * qq / V : 0;
-        var turnover = previousTarget === null ? 0 : Math.abs(targetWeight - currentWeight);
-        cost = V * turnover * ((sim.params && sim.params.trend_cost_bps) || 10) / 10000;
-        var netV = V - cost;
-        var trade = targetWeight * netV - q * qq;
-        q = targetWeight * netV / qq;
-        cash = (1 - targetWeight) * netV;
-        if (previousTarget === null) act = targetWeight ? "TREND_DEPLOY_QQQ" : "TREND_DEPLOY_CASH";
-        else if (targetWeight !== previousTarget) act = targetWeight ? "TREND_ENTER" : "TREND_EXIT";
-        else act = targetWeight ? "TREND_HOLD_QQQ" : "TREND_HOLD_CASH";
-        previousTarget = targetWeight;
-        amt = Math.abs(trade);
-        V = netV;
+        var shouldRebalance = rebalanceWhileOn || previousSignal === null || signalOn !== previousSignal;
+        if (shouldRebalance) {
+          var turnover = previousSignal === null ? 0 : Math.abs(targetWeight - currentWeight);
+          cost = V * turnover * ((sim.params && sim.params.trend_cost_bps) || 10) / 10000;
+          var netV = V - cost;
+          var trade = targetWeight * netV - q * qq;
+          q = targetWeight * netV / qq;
+          cash = (1 - targetWeight) * netV;
+          amt = Math.abs(trade);
+          V = netV;
+        } else {
+          targetWeight = currentWeight;
+          amt = 0;
+        }
+        if (previousSignal === null) act = signalOn ? "TREND_DEPLOY_QQQ" : "TREND_DEPLOY_CASH";
+        else if (signalOn !== previousSignal) act = signalOn ? "TREND_ENTER" : "TREND_EXIT";
+        else act = signalOn ? "TREND_HOLD_QQQ" : "TREND_HOLD_CASH";
+        previousSignal = signalOn;
       } else {
         targetWeight = w;
         act = "DEPLOY";

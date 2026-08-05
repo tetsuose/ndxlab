@@ -181,13 +181,16 @@ def ten_month_trend(
     risk_on_weight: float = 1.0,
     transaction_cost_bps: float = 10.0,
     name: str | None = None,
+    rebalance_while_on: bool = True,
 ) -> Result:
-    """Monthly QQQ / T-bill trend strategy with a configurable risk-on cap.
+    """Monthly QQQ / T-bill trend strategy with a configurable risk-on mix.
 
     The signal is evaluated with the previous completed month, executed on
     the first trading day, and charged ``transaction_cost_bps`` on turnover.
-    Above the average, QQQ is rebalanced to ``risk_on_weight``; below it,
-    QQQ is reduced to zero and the portfolio holds T-bills.
+    Above the average, QQQ starts at ``risk_on_weight``; below it, QQQ is
+    reduced to zero and the portfolio holds T-bills. When
+    ``rebalance_while_on`` is true, the risk-on mix is restored every month.
+    When false, it is restored only on the initial entry or after reopening.
     """
     from data import decision_days
 
@@ -202,28 +205,35 @@ def ten_month_trend(
     q_sh = 0.0
     cash = budget
     values = pd.Series(0.0, index=idx)
-    previous_target: float | None = None
+    previous_signal: bool | None = None
     for d in idx:
         if d != days[0]:
             cash *= (1.0 + float(df.at[d, "tbill"])) ** (1 / 252)
         px = float(df.at[d, "qqq"])
         if d in dayset:
-            target = risk_on_weight if bool(signals.at[d, "above"]) else 0.0
-            gross_value = q_sh * px + cash
-            current_weight = q_sh * px / gross_value if gross_value > 0 else 0.0
-            turnover = (
-                0.0 if previous_target is None else abs(target - current_weight)
+            signal_on = bool(signals.at[d, "above"])
+            should_rebalance = (
+                rebalance_while_on
+                or previous_signal is None
+                or signal_on != previous_signal
             )
-            net_value = gross_value * (
-                1.0 - turnover * transaction_cost_bps / 10_000.0
-            )
-            q_sh = target * net_value / px
-            cash = (1.0 - target) * net_value
-            previous_target = target
+            if should_rebalance:
+                target = risk_on_weight if signal_on else 0.0
+                gross_value = q_sh * px + cash
+                current_weight = q_sh * px / gross_value if gross_value > 0 else 0.0
+                turnover = (
+                    0.0 if previous_signal is None else abs(target - current_weight)
+                )
+                net_value = gross_value * (
+                    1.0 - turnover * transaction_cost_bps / 10_000.0
+                )
+                q_sh = target * net_value / px
+                cash = (1.0 - target) * net_value
+            previous_signal = signal_on
         values.loc[d] = q_sh * px + cash
 
     return Result(
-        name or f"10-month trend {int(round(risk_on_weight * 100))}/0",
+        name or f"10-month SMA constant mix {int(round(risk_on_weight * 100))}/{int(round(100 - risk_on_weight * 100))}",
         start,
         values,
         [(days[0], -budget)],
@@ -231,7 +241,36 @@ def ten_month_trend(
             "signals": signals,
             "risk_on_weight": risk_on_weight,
             "transaction_cost_bps": transaction_cost_bps,
+            "rebalance_while_on": rebalance_while_on,
         },
+    )
+
+
+def ten_month_trend_entry_mix(
+    df: pd.DataFrame,
+    start: str,
+    end: str,
+    budget: float = 100_000.0,
+    risk_on_weight: float = 0.75,
+    transaction_cost_bps: float = 10.0,
+    name: str | None = None,
+) -> Result:
+    """10-month SMA rule that restores its mix only when opening QQQ.
+
+    The portfolio enters at ``risk_on_weight`` QQQ and holds that share count
+    while the signal remains on, so its live allocation may drift. It exits
+    QQQ fully when the signal turns off and restores the entry mix when the
+    signal later turns on again.
+    """
+    return ten_month_trend(
+        df,
+        start,
+        end,
+        budget=budget,
+        risk_on_weight=risk_on_weight,
+        transaction_cost_bps=transaction_cost_bps,
+        name=name or f"10-month SMA entry mix {int(round(risk_on_weight * 100))}/{int(round(100 - risk_on_weight * 100))}",
+        rebalance_while_on=False,
     )
 
 
