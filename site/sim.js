@@ -1,18 +1,18 @@
 (function (g) {
   "use strict";
 
-  // Mirrors the Python fixed-mix and 10-month-trend engines. Fixed mix
-  // rebalances to `w` every month. `trend10` also restores `w` monthly while
-  // its signal is on; `trend10_entry` restores `w` only on initial entry or
-  // re-entry. Both trend modes exit QQQ fully while off. Cash compounds at
-  // the 3M t-bill factor (res_factor). Cross-checked in test_sim_parity.py.
+  // Mirrors the Python fixed-mix and month-end 200-day-trend engines. Fixed
+  // mix rebalances to `w` every month. `trend200` also restores `w` monthly
+  // while its signal is on; `trend200_entry` restores `w` only on initial
+  // entry or re-entry. Both trend modes exit QQQ fully while off. Cash
+  // compounds at the 3M t-bill factor. Cross-checked in test_sim_parity.py.
   function runSim(sim, i0, budget, w, strategy) {
     strategy = strategy || "fixed";
-    var isTrend = strategy === "trend10" || strategy === "trend10_entry";
-    var rebalanceWhileOn = strategy !== "trend10_entry";
+    var isTrend = strategy === "trend200" || strategy === "trend200_entry";
+    var rebalanceWhileOn = strategy !== "trend200_entry";
     if (!(w >= 0 && w <= 1)) throw new Error("equity weight must be between 0 and 1");
-    if (isTrend && (!sim.trend10 || sim.trend10.length !== sim.months.length)) {
-      throw new Error("10-month SMA signal data are unavailable");
+    if (isTrend && (!sim.trend200 || sim.trend200.length !== sim.months.length)) {
+      throw new Error("month-end 200-day SMA signal data are unavailable");
     }
     var N = sim.months.length;
     var q = isTrend ? 0 : w * budget / sim.qqq[i0];
@@ -27,7 +27,7 @@
       var V = q * qq + cash;
       var act, amt, cost = 0, targetWeight;
       if (isTrend) {
-        var signalOn = Boolean(sim.trend10[i]);
+        var signalOn = Boolean(sim.trend200[i]);
         targetWeight = signalOn ? w : 0;
         var currentWeight = V > 0 ? q * qq / V : 0;
         var shouldRebalance = rebalanceWhileOn || previousSignal === null || signalOn !== previousSignal;

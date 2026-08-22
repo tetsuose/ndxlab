@@ -1,8 +1,8 @@
 """Cross-check the browser strategies against the Python reference engines.
 
 The JS must match strategies.constant_mix for the reference fixed-mix rule and
-both 10-month SMA variants for multiple configurable risk-on weights. The
-entry-mix variant must trade only when its signal state changes. Run after
+both month-end 200-day SMA variants for multiple configurable risk-on weights.
+The entry-mix variant must trade only when its signal state changes. Run after
 export_web.py.
 
 Parity covers the decision-day value path — the Python engine values daily,
@@ -46,7 +46,11 @@ ENTRY_MIX_CASES = [
 
 def main() -> None:
     from data import build_master, decision_days
-    from strategies import constant_mix, ten_month_trend, ten_month_trend_entry_mix
+    from strategies import (
+        constant_mix,
+        month_end_200_day_trend,
+        month_end_200_day_trend_entry_mix,
+    )
 
     sim = json.loads((ROOT / "site" / "data.json").read_text())["sim"]
     months = sim["months"]
@@ -87,7 +91,7 @@ console.log(JSON.stringify({{vals: r.vals, alloc: r.alloc}}));
 
     for start, w in TREND_CASES:
         i0 = months.index(start)
-        r = ten_month_trend(
+        r = month_end_200_day_trend(
             df,
             start,
             end,
@@ -102,7 +106,7 @@ console.log(JSON.stringify({{vals: r.vals, alloc: r.alloc}}));
             ["node", "-e", f"""
 const {{runSim}} = require({json.dumps(str(ROOT / 'site' / 'sim.js'))});
 const sim = JSON.parse(require('fs').readFileSync({json.dumps(str(ROOT / 'site' / 'data.json'))})).sim;
-const r = runSim(sim, {i0}, {BUDGET}, {w}, 'trend10');
+const r = runSim(sim, {i0}, {BUDGET}, {w}, 'trend200');
 console.log(JSON.stringify({{vals: r.vals, alloc: r.alloc}}));
 """],
             capture_output=True, text=True, check=True
@@ -114,13 +118,13 @@ console.log(JSON.stringify({{vals: r.vals, alloc: r.alloc}}));
         alloc_ok = abs(js["alloc"]["qqq"] + js["alloc"]["cash"] - js_vals[-1]) < 1e-6
         good = worst < 2e-3 and alloc_ok
         failures += 0 if good else 1
-        print(f"{start} trend10 w={w:.2f}: n={len(js_vals)}  worst rel diff {worst:.2e}  "
+        print(f"{start} trend200 w={w:.2f}: n={len(js_vals)}  worst rel diff {worst:.2e}  "
               f"terminal py {py_vals[-1]:,.0f} vs js {js_vals[-1]:,.0f}  "
               f"alloc {'OK' if alloc_ok else 'FAIL'}  {'OK' if good else 'FAIL'}")
 
     for start, w in ENTRY_MIX_CASES:
         i0 = months.index(start)
-        r = ten_month_trend_entry_mix(
+        r = month_end_200_day_trend_entry_mix(
             df,
             start,
             end,
@@ -135,7 +139,7 @@ console.log(JSON.stringify({{vals: r.vals, alloc: r.alloc}}));
             ["node", "-e", f"""
 const {{runSim}} = require({json.dumps(str(ROOT / 'site' / 'sim.js'))});
 const sim = JSON.parse(require('fs').readFileSync({json.dumps(str(ROOT / 'site' / 'data.json'))})).sim;
-const r = runSim(sim, {i0}, {BUDGET}, {w}, 'trend10_entry');
+const r = runSim(sim, {i0}, {BUDGET}, {w}, 'trend200_entry');
 console.log(JSON.stringify({{vals: r.vals, alloc: r.alloc, ledger: r.ledger}}));
 """],
             capture_output=True, text=True, check=True
@@ -162,7 +166,7 @@ console.log(JSON.stringify({{vals: r.vals, alloc: r.alloc, ledger: r.ledger}}));
         )
         good = worst < 2e-3 and alloc_ok and hold_ok and entry_ok and exit_ok
         failures += 0 if good else 1
-        print(f"{start} trend10_entry w={w:.2f}: n={len(js_vals)}  worst rel diff {worst:.2e}  "
+        print(f"{start} trend200_entry w={w:.2f}: n={len(js_vals)}  worst rel diff {worst:.2e}  "
               f"terminal py {py_vals[-1]:,.0f} vs js {js_vals[-1]:,.0f}  "
               f"holds {'OK' if hold_ok else 'FAIL'}  transitions "
               f"{'OK' if entry_ok and exit_ok else 'FAIL'}  {'OK' if good else 'FAIL'}")

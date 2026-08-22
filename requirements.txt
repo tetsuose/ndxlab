@@ -1,5 +1,6 @@
 pandas>=2.2
 numpy>=1.26
+exchange-calendars>=4.13.2,<5
 yfinance>=0.2.50
 requests>=2.31
 lxml>=5.0

@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ndxlab — 10-Month SMA</title>
-<meta name="description" content="A hypothetical 10-Month SMA research model for QQQ and T-bills with a trader-controlled entry mix, updated from public market data.">
+<title>ndxlab — Month-End 200-Day SMA</title>
+<meta name="description" content="A hypothetical month-end 200-Day SMA research model for QQQ and T-bills with a trader-controlled entry mix, updated from public market data.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>📈</text></svg>">
 <style>
 :root{
@@ -193,6 +193,7 @@ footer{margin-top:56px;color:var(--ink-mut);font-size:12px;border-top:1px solid 
   #wealthChart svg{min-width:0}   /* mobile chart is drawn to fit the screen — no scroll */
   .evidence{grid-template-columns:1fr 1fr}
   .evidence .context{grid-column:1/-1}
+  .evidence .metric:last-child{grid-column:1/-1}
 }
 @media (prefers-reduced-motion: reduce){
   *,*::before,*::after{animation:none!important;transition:none!important}
@@ -220,17 +221,17 @@ footer{margin-top:56px;color:var(--ink-mut);font-size:12px;border-top:1px solid 
   <section class="hero">
     <div class="eyebrow">Rules-based investing · public research model</div>
     <h1>One trend rule. Zero discretion.</h1>
-    <p class="sub"><b>10-Month SMA:</b> if the signal is on at your start date—or turns on later—enter at your chosen
+    <p class="sub"><b>Month-End 200-Day SMA:</b> if the signal is on at your start date—or turns on later—enter at your chosen
     QQQ / T-bill mix and hold; when it turns off, exit to 0% QQQ / 100% T-bills. The slider sets risk preference at
-    entry, not a monthly rebalance target. Data through <span id="asOf"></span>, refreshed daily.</p>
+    entry, not a monthly rebalance target. Data through <span id="asOf"></span>, refreshed once at the start of each month.</p>
   </section>
 
-  <div class="evidence reveal" aria-label="Long-history research summary">
-    <div class="context"><b>Long-history check · broad U.S. equities</b>
-      1963-05 to 2026-06 · 758 months · 100% equities above the 10-month average, 100% T-bills below it · next-month execution · 10bp turnover cost.</div>
-    <div class="metric"><div class="k">Max drawdown</div><div class="v">50.31% → 24.48%</div><div class="d">buy &amp; hold → trend rule</div></div>
-    <div class="metric"><div class="k">Annualized return</div><div class="v">10.85% → 10.04%</div><div class="d">lower return, much lower drawdown</div></div>
-    <div class="metric"><div class="k">Calmar ratio</div><div class="v">0.216 → 0.410</div><div class="d">return per unit of max drawdown</div></div>
+  <div class="evidence reveal" aria-label="Controlled QQQ rule comparison">
+    <div class="context"><b>Controlled rule check · QQQ</b>
+      2000-01 to 2026-08 · both rules observed only at month-end · next-session execution · 75/25 entry preference · 10bp turnover cost.</div>
+    <div class="metric"><div class="k">Annualized return</div><div class="v">8.00% → 8.31%</div><div class="d">month-end 10M → month-end 200D</div></div>
+    <div class="metric"><div class="k">Max drawdown</div><div class="v">32.59% → 32.59%</div><div class="d">same measured full-sample drawdown</div></div>
+    <div class="metric"><div class="k">Risk-off exits</div><div class="v">25 → 22</div><div class="d">fewer historical state changes</div></div>
   </div>
 
   <div class="eyebrow2 reveal">Explore a scenario</div>
@@ -271,7 +272,7 @@ footer{margin-top:56px;color:var(--ink-mut);font-size:12px;border-top:1px solid 
   <div class="tiles reveal" id="statTiles"></div>
   <div class="card chartbox reveal" style="margin-top:12px">
     <div class="legend">
-      <span><i style="background:var(--s-sig)"></i><span id="planLegend">10-Month SMA</span></span>
+      <span><i style="background:var(--s-sig)"></i><span id="planLegend">Month-End 200-Day SMA</span></span>
       <span><i style="background:repeating-linear-gradient(90deg,var(--ink-mut) 0 2px,transparent 2px 6px)"></i>100% QQQ benchmark</span>
     </div>
     <div id="wealthChart"></div>
@@ -298,10 +299,10 @@ footer{margin-top:56px;color:var(--ink-mut);font-size:12px;border-top:1px solid 
   <details class="block reveal" id="rules">
     <summary><span class="t">How the rule works</span><span class="hint">one monthly signal, one entry preference, zero rebalancing while on</span></summary>
     <div class="body">
-      <p class="lead"><b>10-Month SMA:</b> compare the previous completed month's dividend-adjusted QQQ close with its
-      trailing 10-month simple average. When the signal switches on, buy at the selected QQQ / T-bill mix on the next
-      month's first trading day. While it stays on, make no trade and let both weights drift. When it switches off,
-      sell QQQ and hold 100% 3-month T-bills.</p>
+      <p class="lead"><b>Month-End 200-Day SMA:</b> at each month's final U.S. trading close, compare the dividend-adjusted
+      QQQ close with the simple average of the 200 trading-day closes ending on that date. When the signal switches on,
+      buy at the selected QQQ / T-bill mix on the next trading session. While it stays on, make no trade and let both
+      weights drift. When it switches off, sell QQQ and hold 100% 3-month T-bills.</p>
       <p class="lead" style="margin-top:10px">The reference entry mix is <b>75% QQQ / 25% T-bills</b>. The slider is the
       trader's risk preference for initial entry and re-entry; it is neither a maintained cap nor a monthly target.
       The risk-off allocation remains <b>0% QQQ / 100% T-bills</b>. Trades are charged 10 basis points per 100% of
@@ -310,6 +311,10 @@ footer{margin-top:56px;color:var(--ink-mut);font-size:12px;border-top:1px solid 
       spreading it over 60 months in about 4 of 5 historical windows, and at matched average exposure a mechanical
       cash buffer protected the worst cases better than the signal-driven reserve it replaces — the signals fired
       at a real bottom exactly once in 27 years (2008-11 … 2009-04) and spent the reserve mid-crash in 2000–2002.</p>
+      <p class="note"><b>Why the trend rule changed (2026-08):</b> with both rules frozen to the same month-end decision
+      schedule, the 200-day average used more daily path information, raised historical CAGR from 8.00% to 8.31% after
+      10bp costs, matched the measured −32.59% maximum drawdown, and reduced exits from 25 to 22. The two signals agreed
+      in 315 of 320 months, so the observed advantage remains small and sample-dependent.</p>
     </div>
   </details>
 
@@ -320,22 +325,20 @@ footer{margin-top:56px;color:var(--ink-mut);font-size:12px;border-top:1px solid 
         <li><b>Single-index concentration is the unhedged tail.</b> The equity side is 100% Nasdaq-100. A Japan-1989-style
           multi-decade stagnation is not fixed by rebalancing, by schedules, or by signals — only by diversification,
           which this model deliberately does not do. That concentration is an explicit research assumption.</li>
-        <li><b>Risk control has a return cost.</b> In the 1963–2026 broad-market check, the trend rule reduced annualized
-          return from 10.85% to 10.04% and terminal wealth from 668.8× to 421.0×. It nearly doubled the Calmar ratio,
-          not terminal wealth.</li>
-        <li><b>The website and the long-history check use different equity series.</b> The research panel uses a broad
-          U.S. equity total-return proxy. The interactive scenario uses QQQ from 2000 onward and defaults to a 75/25
-          entry mix that can drift. Its full available history produced a −27.6% monthly drawdown versus −79.6% for
-          100% QQQ, with terminal wealth about 13% lower. Neither path establishes a future outcome.</li>
+        <li><b>The model-selection edge is small.</b> Month-end 10M and month-end 200D agreed in 315 of 320 tested months.
+          The 200D rule's higher historical return came from five disagreement months and may disappear out of sample.</li>
+        <li><b>QQQ history is limited.</b> The controlled production-rule comparison begins in 2000 because QQQ launched
+          in 1999 and needs 200 prior trading closes. Older broad-market monthly evidence uses a different series and
+          does not directly validate this exact 200-day calculation.</li>
         <li><b>Turnover and tax matter.</b> The simulations include 10bp per 100% of portfolio turnover, while taxes,
-          bid-ask spread, fund fees and execution delay remain unmodeled. The broad-market trend rule turned over
-          about 146% of portfolio value per year on average.</li>
-        <li><b>The trend rule can whipsaw.</b> The 8–12 month stability study found similar historical drawdown control,
-          while the best-returning lookback changed across eras. Ten months is a fixed research choice, not a uniquely optimal parameter.</li>
+          bid-ask spread, fund fees and execution delay remain unmodeled. The month-end 200D production rule turned
+          over about 125% of portfolio value per year in the 2000–2026 test.</li>
+        <li><b>The trend rule can whipsaw.</b> Tests across 180–220 trading days found that the best lookback changed
+          across eras. Two hundred days is a fixed production choice; the sample does not establish a unique optimum.</li>
         <li><b>Monthly granularity.</b> Curves and drawdowns use one point per decision day; true intraday drawdowns run deeper.</li>
         <li><b>Specification history.</b> The original three-signal model, TQQQ sleeve, 60-month deployment schedule and
           monthly Constant-Mix variant were retired after independent re-tests. The current page uses 75/25 only as
-          the default entry preference and applies the 10-month trend exit studied on 1963–2026 broad-market data.
+          the default entry preference and applies the month-end 200-day trend exit tested on QQQ since 2000.
           Every version remains in the repository history.</li>
         <li><b>A backtest is not the future.</b> This is public quantitative research. All capital, holdings and trades shown are hypothetical — not investment advice.</li>
       </ul>
@@ -344,8 +347,8 @@ footer{margin-top:56px;color:var(--ink-mut);font-size:12px;border-top:1px solid 
 
   <footer>
     Data: Yahoo Finance (dividend-adjusted) · Kenneth French Data Library · CBOE VIX · FRED DGS3MO · multpl.com CAPE (Shiller, an S&amp;P 500 proxy).
-    The legacy three-signal lamps are observational only. The 10-month SMA rule uses the previous completed month
-    and executes on the next decision day. The browser simulator is
+    The legacy three-signal lamps are observational only. The 200-day SMA is frozen at the final trading close of
+    each month and executes on the next trading session. The browser simulator is
     cross-checked month by month against the Python engine (relative error &lt; 2e-3).<br><br>
     <b>Not investment advice.</b>
   </footer>
@@ -355,7 +358,7 @@ footer{margin-top:56px;color:var(--ink-mut);font-size:12px;border-top:1px solid 
 
 <script src="sim.js"></script>
 <script>
-const REFERENCE = { start: "2026-07-01", budget: 100_000, w: 0.75, strategy: "trend10_entry" };
+const REFERENCE = { start: "2026-07-01", budget: 100_000, w: 0.75, strategy: "trend200_entry" };
 const fmt$ = v => v >= 1e6 ? "$"+(v/1e6).toFixed(v>=1e7?1:2)+"M" : "$"+Math.round(v/1e3)+"k";
 const fmtFull = v => "$"+Math.round(v).toLocaleString("en-US");
 const fmtSign = v => (v>=0?"+":"−")+"$"+Math.round(Math.abs(v)).toLocaleString("en-US");
@@ -444,11 +447,11 @@ function render(animate){
   document.getElementById("resetBtn").hidden = reference;
   const tag = document.getElementById("wealthTag");
   tag.hidden = reference; tag.textContent = reference ? "hypothetical reference" : "backtest · from "+MONTHS[i0].slice(0,7);
-  document.getElementById("planLegend").textContent = `10-Month SMA · ${mixLabel(w)} entry preference`;
+  document.getElementById("planLegend").textContent = `Month-End 200-Day SMA · ${mixLabel(w)} entry preference`;
   document.getElementById("ledgerNote").textContent =
-    "One row per decision day, newest first. The signal uses the previous completed month; trades include 10bp per 100% of portfolio turnover.";
+    "One row per decision day, newest first. The signal is frozen at the previous month's final trading close; trades include 10bp per 100% of portfolio turnover.";
   document.getElementById("planNote").innerHTML =
-    `At your selected start—or when the previous completed month's QQQ close switches above its 10-month average—the model enters at `+
+    `At your selected start—or when a month-end QQQ close switches above its trailing 200-day average—the model enters at `+
     `<b>${mixLabel(w)}</b>. It holds without rebalancing while the signal stays on and exits to <b>0 / 100</b> below `+
     `the average. The slider is your entry risk preference. You’re modeling this rule from ${MONTHS[i0].slice(0,7)}. `+
     (reference ? "<b style='color:var(--acc-deep)'>● Hypothetical reference scenario; no real account or holdings.</b>"
@@ -482,10 +485,12 @@ function setupReveal(){
 }
 
 function buildTracker(){
-  const t = DB.tracker, f = t.flags, tr = t.trend10;
+  const t = DB.tracker, f = t.flags, tr = t.trend200;
   const exitSignal = Boolean(tr && !tr.above);
-  const trendHistory = DB.sim.trend10 || [];
-  const previousAbove = trendHistory.length > 1 ? Boolean(trendHistory[trendHistory.length-2]) : null;
+  const trendHistory = DB.sim.trend200 || [];
+  const previousAbove = tr && typeof tr.previous_above === "boolean"
+    ? tr.previous_above
+    : (trendHistory.length > 1 ? Boolean(trendHistory[trendHistory.length-2]) : null);
   const action = !tr ? "" : tr.above
     ? (previousAbove === false
       ? `Entry signal — open at ${mixLabel(w)}`
@@ -497,18 +502,18 @@ function buildTracker(){
   const lamp = (on, label, val) =>
     `<span role="group" aria-label="${label} signal ${on?"on":"off"}, ${val}"><span class="lamp${on?" on":""}" aria-hidden="true"></span><span style="color:${on?"var(--ink-1)":"var(--ink-mut)"}">${label} <span style="color:var(--ink-mut)">${val}</span></span></span>`;
   document.getElementById("trackerCard").innerHTML = `
-    <div style="font-size:13px;color:var(--ink-mut)">Decision day <b style="color:var(--ink-2)">${t.decision_day}</b> · data through ${t.as_of} · refreshed every trading day</div>
+    <div style="font-size:13px;color:var(--ink-mut)">Decision day <b style="color:var(--ink-2)">${t.decision_day}</b> · data through ${t.as_of} · refreshed once at the start of each month</div>
     ${tr ? `<div class="action${exitSignal ? " exit" : ""}"${exitSignal ? ' role="alert"' : ""}>
-      <div class="lbl">10-Month SMA · ${tr.signal_month} signal · current model</div>
+      <div class="lbl">Month-End 200-Day SMA · ${tr.signal_date} signal · current model</div>
       <div class="txt"><b>${action}</b></div>
-      <div class="note" style="margin-top:3px">QQQ ${tr.price.toFixed(2)} vs 10-month average ${tr.sma.toFixed(2)} · ${tr.distance_pct>=0?"+":""}${(tr.distance_pct*100).toFixed(1)}%</div>
+      <div class="note" style="margin-top:3px">QQQ ${tr.price.toFixed(2)} vs 200-day average ${tr.sma.toFixed(2)} · ${tr.distance_pct>=0?"+":""}${(tr.distance_pct*100).toFixed(1)}%</div>
     </div>` : ""}
     <div class="lampline">
       ${lamp(f.cape_cheap, "Valuation cheap", `CAPE pct ${(t.cape_pct*100).toFixed(0)}%`)}
       ${lamp(f.dd_deep, "Deep drawdown", `${(t.dd2y*100).toFixed(1)}% vs 2y high`)}
       ${lamp(f.vix_panic, "Panic", `VIX ${t.vix5.toFixed(1)}`)}
     </div>
-    <p class="note">The three legacy market lamps remain observational. The 10-month SMA state above is the reference model's only allocation signal.</p>`;
+    <p class="note">The three legacy market lamps remain observational. The month-end 200-day SMA state above is the reference model's only allocation signal.</p>`;
 }
 
 function buildStats(r){
@@ -552,7 +557,7 @@ function buildLedger(r){
 function drawWealthChart(r, i0, animate){
   const cont=document.getElementById("wealthChart"), tt=document.getElementById("tt");
   const n = r.vals.length;
-  const planName = `10-Month SMA (${mixLabel(r.w)} entry)`;
+  const planName = `Month-End 200-Day SMA (${mixLabel(r.w)} entry)`;
   // portrait phones: a narrow, taller viewBox with bigger relative fonts fits one
   // screen (no horizontal scroll) and stays legible; wide screens keep the roomy layout.
   const mob = window.innerWidth <= 560;
