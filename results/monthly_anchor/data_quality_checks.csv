@@ -1,0 +1,7 @@
+check,passed,value
+QQQ index unique and increasing,True,6894.0
+No missing QQQ or T-bill rows,True,0.0
+All signal observations precede execution,True,0.0
+Month-end engine parity max relative error < 1e-10,True,0.0
+All portfolio weights remain within bounds,True,0.0
+Every era has every candidate,True,30.0
