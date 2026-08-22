@@ -1,0 +1,39 @@
+{
+  "as_of": "2026-08-05",
+  "data_start": "1999-03-10",
+  "backtest_start": "2000-01-03",
+  "risk_on_weight": 0.75,
+  "transaction_cost_bps": 10.0,
+  "execution": "signal at close, trade at next trading-day close",
+  "cash_return": "DGS3MO annual yield, forward-filled and compounded over 252 trading days",
+  "primary_rules": {
+    "Monthly 10M": {
+      "frequency": "monthly",
+      "lookback": 10
+    },
+    "Weekly 40W": {
+      "frequency": "weekly",
+      "lookback": 40
+    },
+    "Daily 200D": {
+      "frequency": "daily",
+      "lookback": 200
+    }
+  },
+  "files": [
+    "strategy_metrics.csv",
+    "risk_off_episodes.csv",
+    "episode_summary.csv",
+    "crash_response.csv",
+    "parameter_sensitivity.csv",
+    "parameter_era_metrics.csv",
+    "parameter_stability_summary.csv",
+    "era_metrics.csv",
+    "fixed_period_metrics.csv",
+    "cost_sensitivity.csv",
+    "daily_curves.csv",
+    "current_signals.csv",
+    "data_quality_checks.csv"
+  ],
+  "code": "backtest/trend_frequency_research.py"
+}

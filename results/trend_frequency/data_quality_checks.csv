@@ -1,0 +1,6 @@
+check,passed,value
+QQQ index unique and increasing,True,6894.0
+No missing QQQ or T-bill rows,True,0.0
+Monthly engine parity max relative error < 1e-10,True,1.8847583075057084e-15
+All signals execute after observation,True,0.0
+All portfolio weights remain within bounds,True,0.0
