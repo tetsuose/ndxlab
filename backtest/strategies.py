@@ -173,32 +173,68 @@ def ten_month_trend_signal(
     return pd.DataFrame(rows).set_index("decision_day")
 
 
-def ten_month_trend(
-    df: pd.DataFrame,
-    start: str,
-    end: str,
-    budget: float = 100_000.0,
-    risk_on_weight: float = 1.0,
-    transaction_cost_bps: float = 10.0,
-    name: str | None = None,
-    rebalance_while_on: bool = True,
-) -> Result:
-    """Monthly QQQ / T-bill trend strategy with a configurable risk-on mix.
+def month_end_200_day_trend_signal(
+    df: pd.DataFrame, days: pd.DatetimeIndex | None = None
+) -> pd.DataFrame:
+    """Point-in-time 200-day QQQ trend state for monthly decisions.
 
-    The signal is evaluated with the previous completed month, executed on
-    the first trading day, and charged ``transaction_cost_bps`` on turnover.
-    Above the average, QQQ starts at ``risk_on_weight``; below it, QQQ is
-    reduced to zero and the portfolio holds T-bills. When
-    ``rebalance_while_on`` is true, the risk-on mix is restored every month.
-    When false, it is restored only on the initial entry or after reopening.
+    The average uses every dividend-adjusted QQQ trading-day close.  A signal
+    is frozen only at the final observed trading session of each calendar
+    month, then made available to the next month's first trading session.
     """
     from data import decision_days
 
+    if days is None:
+        days = decision_days(df, str(df.index[0].date()), str(df.index[-1].date()))
+
+    price = df["qqq"].dropna().sort_index()
+    daily = pd.DataFrame(
+        {
+            "signal_price": price,
+            "sma200": price.rolling(200, min_periods=200).mean(),
+        }
+    )
+    month_end = daily.groupby(daily.index.to_period("M"), group_keys=False).tail(1)
+    month_end = month_end.dropna(subset=["sma200"])
+
+    rows = []
+    for decision_day in days:
+        available = month_end.loc[month_end.index < decision_day]
+        if available.empty:
+            raise ValueError(
+                f"month-end 200-day trend signal unavailable before "
+                f"{decision_day.date()}"
+            )
+        signal_date, row = available.iloc[-1].name, available.iloc[-1]
+        rows.append(
+            {
+                "decision_day": decision_day,
+                "signal_date": signal_date,
+                "signal_price": float(row["signal_price"]),
+                "sma200": float(row["sma200"]),
+                "above": bool(row["signal_price"] >= row["sma200"]),
+                "distance_pct": float(row["signal_price"] / row["sma200"] - 1.0),
+            }
+        )
+    return pd.DataFrame(rows).set_index("decision_day")
+
+
+def _monthly_trend_result(
+    df: pd.DataFrame,
+    start: str,
+    end: str,
+    signals: pd.DataFrame,
+    budget: float,
+    risk_on_weight: float,
+    transaction_cost_bps: float,
+    name: str,
+    rebalance_while_on: bool,
+) -> Result:
+    """Execute a precomputed monthly trend state on its decision dates."""
     if not 0.0 <= risk_on_weight <= 1.0:
         raise ValueError("risk_on_weight must be between 0 and 1")
 
-    days = decision_days(df, start, end)
-    signals = ten_month_trend_signal(df, days)
+    days = pd.DatetimeIndex(signals.index)
     dayset = set(days)
     idx = df.index[(df.index >= days[0]) & (df.index <= pd.Timestamp(end))]
 
@@ -233,7 +269,7 @@ def ten_month_trend(
         values.loc[d] = q_sh * px + cash
 
     return Result(
-        name or f"10-month SMA constant mix {int(round(risk_on_weight * 100))}/{int(round(100 - risk_on_weight * 100))}",
+        name,
         start,
         values,
         [(days[0], -budget)],
@@ -243,6 +279,42 @@ def ten_month_trend(
             "transaction_cost_bps": transaction_cost_bps,
             "rebalance_while_on": rebalance_while_on,
         },
+    )
+
+
+def ten_month_trend(
+    df: pd.DataFrame,
+    start: str,
+    end: str,
+    budget: float = 100_000.0,
+    risk_on_weight: float = 1.0,
+    transaction_cost_bps: float = 10.0,
+    name: str | None = None,
+    rebalance_while_on: bool = True,
+) -> Result:
+    """Monthly QQQ / T-bill trend strategy with a configurable risk-on mix.
+
+    The signal is evaluated with the previous completed month, executed on
+    the first trading day, and charged ``transaction_cost_bps`` on turnover.
+    Above the average, QQQ starts at ``risk_on_weight``; below it, QQQ is
+    reduced to zero and the portfolio holds T-bills. When
+    ``rebalance_while_on`` is true, the risk-on mix is restored every month.
+    When false, it is restored only on the initial entry or after reopening.
+    """
+    from data import decision_days
+
+    days = decision_days(df, start, end)
+    signals = ten_month_trend_signal(df, days)
+    return _monthly_trend_result(
+        df,
+        start,
+        end,
+        signals,
+        budget,
+        risk_on_weight,
+        transaction_cost_bps,
+        name or f"10-month SMA constant mix {int(round(risk_on_weight * 100))}/{int(round(100 - risk_on_weight * 100))}",
+        rebalance_while_on,
     )
 
 
@@ -270,6 +342,61 @@ def ten_month_trend_entry_mix(
         risk_on_weight=risk_on_weight,
         transaction_cost_bps=transaction_cost_bps,
         name=name or f"10-month SMA entry mix {int(round(risk_on_weight * 100))}/{int(round(100 - risk_on_weight * 100))}",
+        rebalance_while_on=False,
+    )
+
+
+def month_end_200_day_trend(
+    df: pd.DataFrame,
+    start: str,
+    end: str,
+    budget: float = 100_000.0,
+    risk_on_weight: float = 1.0,
+    transaction_cost_bps: float = 10.0,
+    name: str | None = None,
+    rebalance_while_on: bool = True,
+) -> Result:
+    """Month-end 200-day QQQ / T-bill trend strategy.
+
+    The final trading-day close of each completed month is compared with the
+    200-day SMA ending at that same close.  The resulting state is executed
+    on the next month's first trading session.
+    """
+    from data import decision_days
+
+    days = decision_days(df, start, end)
+    signals = month_end_200_day_trend_signal(df, days)
+    return _monthly_trend_result(
+        df,
+        start,
+        end,
+        signals,
+        budget,
+        risk_on_weight,
+        transaction_cost_bps,
+        name or f"month-end 200-day SMA constant mix {int(round(risk_on_weight * 100))}/{int(round(100 - risk_on_weight * 100))}",
+        rebalance_while_on,
+    )
+
+
+def month_end_200_day_trend_entry_mix(
+    df: pd.DataFrame,
+    start: str,
+    end: str,
+    budget: float = 100_000.0,
+    risk_on_weight: float = 0.75,
+    transaction_cost_bps: float = 10.0,
+    name: str | None = None,
+) -> Result:
+    """Month-end 200-day SMA rule that restores its mix only on entry."""
+    return month_end_200_day_trend(
+        df,
+        start,
+        end,
+        budget=budget,
+        risk_on_weight=risk_on_weight,
+        transaction_cost_bps=transaction_cost_bps,
+        name=name or f"month-end 200-day SMA entry mix {int(round(risk_on_weight * 100))}/{int(round(100 - risk_on_weight * 100))}",
         rebalance_while_on=False,
     )
 

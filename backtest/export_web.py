@@ -11,7 +11,8 @@ import pandas as pd
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from data import build_master
-from strategies import Params, dca, ten_month_trend_signal, three_signal
+from market_schedule import is_last_trading_day, next_trading_day
+from strategies import Params, dca, month_end_200_day_trend_signal, three_signal
 
 ROOT = Path(__file__).resolve().parent.parent
 SITE = ROOT / "site"
@@ -105,7 +106,7 @@ def main() -> None:
 
 
 def add_sim_and_tracker(out: dict) -> None:
-    """Inputs for the 10-Month SMA entry-mix simulator.
+    """Inputs for the month-end 200-day SMA entry-mix simulator.
 
     The reference entry preference is 75/25 QQQ/T-bills; it is restored only
     on initial entry or re-entry. The risk-off allocation is 0/100. The three
@@ -127,7 +128,7 @@ def add_sim_and_tracker(out: dict) -> None:
         res_factor.append(float(seg.prod()))
 
     rows = df.loc[days]
-    trend10 = ten_month_trend_signal(df, days)
+    trend200 = month_end_200_day_trend_signal(df, days)
     n_low = ((rows["cape_pct"] < P["cape_cheap"]).astype(int)
              + (rows["dd2y"] < P["dd_deep"]).astype(int)
              + (rows["vix5"] > P["vix_panic"]).astype(int))
@@ -136,31 +137,48 @@ def add_sim_and_tracker(out: dict) -> None:
         "qqq": [round(float(v), 4) for v in rows["qqq"]],
         "ndx": [round(float(v), 2) for v in rows["ndx"]],
         "res_factor": [round(v, 8) for v in res_factor],
-        "trend10": [bool(value) for value in trend10["above"]],
+        "trend200": [bool(value) for value in trend200["above"]],
         "params": {
             "w": 0.75,
             "trend_default_w": 0.75,
-            "trend_lookback_months": 10,
+            "trend_lookback_days": 200,
+            "trend_observation_frequency": "month_end",
             "trend_cost_bps": 10.0,
         },
     }
 
     lastrow = df.loc[days[-1]]
-    latest_trend = trend10.iloc[-1]
+    if is_last_trading_day(last):
+        # At the final close the new monthly observation is complete. Surface
+        # it immediately for execution on the next exchange session, even
+        # though that future session is not present in the price dataframe yet.
+        tracker_day = next_trading_day(last)
+        latest_trend = month_end_200_day_trend_signal(
+            df, pd.DatetimeIndex([tracker_day])
+        ).iloc[-1]
+        previous_above = bool(trend200.iloc[-1]["above"])
+    else:
+        tracker_day = days[-1]
+        latest_trend = trend200.iloc[-1]
+        previous_above = (
+            bool(trend200.iloc[-2]["above"]) if len(trend200) > 1 else None
+        )
     out["tracker"] = {
         "as_of": str(last.date()),
-        "decision_day": days[-1].strftime("%Y-%m-%d"),
+        "decision_day": tracker_day.strftime("%Y-%m-%d"),
         "cape_pct": round(float(lastrow["cape_pct"]), 4),
         "dd2y": round(float(lastrow["dd2y"]), 4),
         "vix5": round(float(lastrow["vix5"]), 2),
         "crash25": round(float(lastrow["crash25"]), 4),
         "n_low": int(n_low.iloc[-1]),
-        "trend10": {
-            "signal_month": latest_trend["signal_month"].strftime("%Y-%m"),
+        "trend200": {
+            "signal_date": latest_trend["signal_date"].strftime("%Y-%m-%d"),
+            "signal_month": latest_trend["signal_date"].strftime("%Y-%m"),
             "price": round(float(latest_trend["signal_price"]), 4),
-            "sma": round(float(latest_trend["sma10"]), 4),
+            "sma": round(float(latest_trend["sma200"]), 4),
             "distance_pct": round(float(latest_trend["distance_pct"]), 6),
             "above": bool(latest_trend["above"]),
+            "previous_above": previous_above,
             "entry_equity_weight": 0.75,
         },
         "flags": {
