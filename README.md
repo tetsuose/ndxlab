@@ -9,6 +9,7 @@
 
 - **[docs/reproduction.md](docs/reproduction.md)** — 对「三信号动态仓位框架」（Asa @app_sail，2026-06）的完整独立复现与审计。结论：QQQ/TQQQ 定投基线数字准确；三信号策略的头条数字（34% IRR / 119 倍）无法复现，且存在本金口径问题。
 - **[docs/options.md](docs/options.md)** — 期权篇：16 种策略（备兑/卖Put/保护Put/领口/尾部对冲/SQQQ 对冲/LEAPS/现金+Call）五起点回测，定价引擎用真实 CBOE BXN 指数校准。核心结论：期权不加 alpha 只重塑分布；给 TQQQ 买尾部保险买不到；「现金+30% ATM Call」是比 TQQQ 形状更好的杠杆。
+- **[docs/uso.md](docs/uso.md)** — 独立子任务：USO（美国原油基金）定价模型。USO 只由它当天持有的 NYMEX WTI 期货月份、国债利息和费用决定；用上一交易日官方 NAV 做锚、按持有月份的实时价格同步推算，5 分钟级理论价与成交价之差的标准差 2.2bp。命令行报价：`.venv/bin/python backtest/uso_model.py`。
 - `backtest/` — 回测引擎
   - `fetch_data.py` — 下载全部数据（Yahoo、CBOE、FRED、multpl，无需 API key）
   - `data.py` — 数据装配、2010 年前合成 TQQQ 校准、信号计算
