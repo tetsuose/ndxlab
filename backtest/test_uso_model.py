@@ -22,6 +22,7 @@ from uso_model import (
     pre2020_roll_windows,
     roll_anchor,
 )
+from uso_scenario import scenario_nav
 
 X26, Z26, V26 = Contract(2026, 11), Contract(2026, 12), Contract(2026, 10)
 USCF_2026 = """USCF Roll Dates 2026,,
@@ -147,6 +148,32 @@ class PricingTests(unittest.TestCase):
         self.assertEqual(anchor.weights, {X26: 1.0})
         self.assertAlmostEqual(info["futures_share_of_nav"], 0.8881, places=4)
         self.assertAlmostEqual(anchor.multiplier(), 145.54389 / 90.52, places=10)
+
+
+class ScenarioTests(unittest.TestCase):
+    windows = parse_uscf_roll_csv(USCF_2026)
+    anchor = Anchor(pd.Timestamp("2026-09-23"), 148.19436, {X26: 92.16}, {X26: 1.0})
+
+    def test_constant_spread_roll_leaves_uso_proportional_to_quoted_month(self) -> None:
+        # With an unchanged relative spread the roll neither adds nor loses value.
+        value = scenario_nav(self.anchor, self.windows, X26, 80.0, "2026-10-09", 0.03, 0.03, net_carry=0.0)
+        self.assertAlmostEqual(value, 148.19436 * 80.0 / 92.16, places=8)
+
+    def test_next_month_quote_scales_by_spread(self) -> None:
+        value = scenario_nav(self.anchor, self.windows, Z26, 80.0, "2026-10-09", 0.02, 0.02, net_carry=0.0)
+        self.assertAlmostEqual(value, 148.19436 * 80.0 * 1.02 / 92.16, places=8)
+
+    def test_pre_roll_hit_ignores_future_spread(self) -> None:
+        values = {scenario_nav(self.anchor, self.windows, X26, 80.0, "2026-09-30", 0.03, s, net_carry=0.0)
+                  for s in (0.01, 0.035)}
+        self.assertEqual(len({round(v, 10) for v in values}), 1)
+
+    def test_narrowing_after_roll_is_a_gain(self) -> None:
+        narrow = scenario_nav(self.anchor, self.windows, X26, 80.0, "2026-10-09", 0.03, 0.01, net_carry=0.0)
+        wide = scenario_nav(self.anchor, self.windows, X26, 80.0, "2026-10-09", 0.03, 0.035, net_carry=0.0)
+        base = 148.19436 * 80.0 / 92.16
+        self.assertGreater(narrow, base)
+        self.assertLess(wide, base)
 
 
 @unittest.skipUnless((DATA / "uso_nav_history.csv").exists(), "USO cache not downloaded")
